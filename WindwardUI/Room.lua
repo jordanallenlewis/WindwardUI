@@ -140,9 +140,9 @@ local function chat(wins)
     if p then r[1], r[2], r[3], r[4] = r[1] - p[1], r[2] - p[2], r[3] + p[3], r[4] + p[4] end
     hide = hits(r, wins) or false
   end
-  if hide ~= chatWas and ns.chatAway then
+  if hide ~= chatWas then
     chatWas = hide
-    ns.chatAway(hide)
+    ns.emit("chatAway", hide)
   end
 end
 
@@ -155,6 +155,10 @@ function ns.spot(x, y, w, h, skip)
     if r and r[3] - r[1] > 4 and r[4] - r[2] > 4 and ns.stage.own(f) > 0.05 and ns.seen(f) then taken[#taken + 1] = r end
   end
   taken[#taken + 1] = ns.ringAt
+  -- the chat is talked in, not covered
+  local c, p = _G.ChatFrame1, ns.chatPad and ns.chatPad()
+  local r = p and c and c:IsVisible() and ns.seen(c) and rect(c)
+  if r then taken[#taken + 1] = { r[1] - p[1], r[2] - p[2], r[3] + p[3], r[4] + p[4] } end
   return ns.beside({ x, y, x + w, y + h }, taken, UIParent:GetWidth(), UIParent:GetHeight())
 end
 -- whether a rectangle is over something on the screen
@@ -203,7 +207,7 @@ local function work()
   end
   for _, f in ipairs(elements()) do
     local r = f:IsShown() and rect(f)
-    if r and hits(r, wins, f) and not (f == ObjectiveTrackerFrame and ns.trackerInUse and ns.trackerInUse()) then
+    if r and hits(r, wins, f) and not (f == ObjectiveTrackerFrame and ns.ask("trackerInUse")) then
       ns.stage.vote(f, "window", 0)
     else
       ns.stage.vote(f, "window", nil, 0.15)
@@ -211,3 +215,5 @@ local function work()
   end
 end
 C_Timer.NewTicker(0.05, ns.guard("room", work))
+ns.answer("windowsOpen", ns.windowsOpen)
+ns.answer("madeRoom", ns.madeRoom)

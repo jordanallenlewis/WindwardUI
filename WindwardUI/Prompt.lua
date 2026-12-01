@@ -1,8 +1,7 @@
 -- What the interact button (X on a controller, or its key) does right now, over whoever or whatever it does it to. And,
 -- with a controller, while LB and RB are held, what the other buttons do then. The game's own order decides (its interact button), it is only shown here.
-local ADDON, ns = ...
+local _, ns = ...
 local livePad = ns.livePad
-local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 -- what the interact button would do. u: what there is to know; returns the word, the unit, and whether it is near enough
 function ns.promptFor(u)
@@ -23,55 +22,32 @@ end
 
 if not CreateFrame then return end
 
-local FONT = MEDIA .. "SchibstedGrotesk-SemiBold.ttf"
-local function text(f, size)
-  local fs = f:CreateFontString(nil, "OVERLAY")
-  if not fs:SetFont(FONT, size, "") then fs:SetFont(STANDARD_TEXT_FONT, size, "") end
-  fs:SetShadowColor(0, 0, 0, 0.9)
-  fs:SetShadowOffset(1, -1)
-  fs:SetTextColor(1, 1, 1)
-  return fs
-end
+local T = ns.theme
+local C = T.C
 -- the button as it is on the controller in use: Xbox, PlayStation or Switch
 local function icon(t, key)
   local ok, atlas = pcall(function() return InputIconTextureSetUtility.GetNormalActiveInputIconButtonTexture(key) end)
   if ok and type(atlas) == "string" and C_Texture.GetAtlasInfo(atlas) then t:SetAtlas(atlas) return true end
   return nil, _G["KEY_ABBR_" .. key] -- the game's own letters
 end
-local function back(f, file, edge)
-  local t = f:CreateTexture(nil, "BACKGROUND")
-  t:SetTexture(MEDIA .. file)
-  t:SetTextureSliceMargins(edge, edge, edge, edge)
-  t:SetAllPoints()
-  t:SetVertexColor(0.03, 0.07, 0.06, 0.92)
-  return t
-end
 
 local pill = CreateFrame("Frame", "WindwardUIPrompt", UIParent)
 pill:SetFrameStrata("MEDIUM")
-pill:SetSize(120, 52)
+pill:SetSize(110, 42)
 pill:Hide()
-local edge = back(pill, "round", 24)
-edge:SetVertexColor(0.49, 0.95, 0.60, 0.95) -- a rim that stands out from the world
-local fill = back(pill, "round", 24)
-fill:ClearAllPoints()
-fill:SetPoint("TOPLEFT", 2, -2)
-fill:SetPoint("BOTTOMRIGHT", -2, 2)
-fill:SetDrawLayer("BACKGROUND", 1)
+T.native(pill)
 local btn = pill:CreateTexture(nil, "ARTWORK")
-btn:SetSize(72, 72) -- the picture has room around it
-btn:SetPoint("CENTER", pill, "LEFT", 27, 0)
-local letter = text(pill, 30)
-letter:SetPoint("CENTER", btn)
-local word = text(pill, 26)
-word:SetPoint("LEFT", pill, "LEFT", 52, 0)
-local pulse = pill:CreateAnimationGroup()
-pulse:SetLooping("BOUNCE")
-local grow = pulse:CreateAnimation("Scale")
-grow:SetScaleFrom(1, 1)
-grow:SetScaleTo(1.06, 1.06)
-grow:SetDuration(0.7)
-grow:SetSmoothing("IN_OUT")
+btn:SetSize(58, 58) -- the picture has room around it
+btn:SetPoint("CENTER", pill, "LEFT", 25, 0)
+local letter = T.gameText(pill, 24, C.title)
+letter:SetPoint("LEFT", pill, "LEFT", 15, 0)
+local word = T.gameText(pill, 22, C.plain)
+-- it is there without drawing the eye: a short fade in, and then it stands still
+local come = pill:CreateAnimationGroup()
+local soft = come:CreateAnimation("Alpha")
+soft:SetFromAlpha(0)
+soft:SetToAlpha(1)
+soft:SetDuration(0.15)
 
 local modified = ns.modifier
 local function ask(fn, ...) return fn and fn(...) or false end
@@ -148,14 +124,23 @@ local function draw()
   if on then what, unit, near = ns.promptFor(look()) end
   if what == "Attack" and not pad then what = nil end
   if not (what and near) then -- too far: the press would do something else
-    if pill:IsShown() then
-      pulse:Stop()
-      pill:Hide()
-    end
+    if pill:IsShown() then pill:Hide() end
     return
   end
+  local ok, alt
+  if pad then ok, alt = icon(btn, "PAD3") end
+  btn:SetShown(ok or false)
+  letter:SetText(ok and "" or alt or k or "X")
+  word:SetText(what)
+  local x = ok and 46 or 15 + math.ceil(letter:GetStringWidth()) + 10
+  if word.at ~= x then
+    word.at = x
+    word:SetPoint("LEFT", pill, "LEFT", x, 0)
+  end
+  pill:SetWidth(x + word:GetStringWidth() + 16)
   local p = plateOf(unit)
-  local u = ns.unit()
+  -- larger where a screen is small for the distance (22, 18: the text in it)
+  local u = math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / 22))
   if math.abs(pill:GetScale() - u) > 0.001 then pill:SetScale(u) end
   local side = p and sideOf(p)
   if shownFor ~= (p or pill) or shownSide ~= side or not pill:IsShown() then
@@ -168,17 +153,9 @@ local function draw()
       pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12 / u)
     end
   end
-  if word:GetText() ~= what then
-    word:SetText(what)
-    pill:SetWidth(52 + word:GetStringWidth() + 20)
-  end
-  local ok, alt
-  if pad then ok, alt = icon(btn, "PAD3") end
-  btn:SetShown(ok or false)
-  letter:SetText(ok and "" or alt or k or "X")
   if not pill:IsShown() then
     pill:Show()
-    pulse:Play()
+    come:Play()
   end
 end
 C_Timer.NewTicker(0.1, ns.guard("prompt", draw))
@@ -194,18 +171,18 @@ local keys
 local function build()
   keys = CreateFrame("Frame", "WindwardUIShortcuts", UIParent)
   keys:SetFrameStrata("MEDIUM")
-  back(keys, "round", 16)
+  T.native(keys)
   local W = 0
   for i, k in ipairs(KEYS) do
     local t = keys:CreateTexture(nil, "ARTWORK")
     t:SetSize(54, 54) -- the pictures have room around them
     k.t, k.x, k.y = t, i > 4 and 1 or 0, -10 - ((i - 1) % 4) * 40
-    local fs = text(keys, 18)
+    local fs = T.gameText(keys, 18, C.plain)
     fs:SetPoint("LEFT", t, "CENTER", 26, 0)
     fs:SetText(_G[k[2]] or k[3])
     local ok, alt = icon(t, k[1])
     if not ok then
-      local l = text(keys, 20)
+      local l = T.gameText(keys, 20, C.title)
       l:SetPoint("CENTER", t)
       l:SetText(alt or "")
     end
@@ -219,6 +196,7 @@ end
 -- over the ability ring, or the free place nearest to that
 local function putKeys()
   local u, W, H = ns.unit(), UIParent:GetWidth(), UIParent:GetHeight()
+  u = math.min(math.max(u, math.min(u * ns.UPTO, ns.readSize() / 18)), W * 0.6 / keys:GetWidth())
   local w, h = keys:GetWidth() * u, keys:GetHeight() * u
   local x, y = W / 2 - w / 2, (ns.ringAt and ns.ringAt[4] or H * 0.14) + H * 0.02
   local fx, fy = ns.spot(x, y, w, h)
@@ -238,3 +216,4 @@ C_Timer.NewTicker(0.05, ns.guard("prompt", function()
     keys:SetShown(on)
   end
 end))
+ns.answer("promptOn", ns.promptOn)

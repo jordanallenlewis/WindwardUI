@@ -86,6 +86,14 @@ function ns.fontList()
 end
 
 local was, globals, touched = {}, {}, {}
+-- what is read at length is never smaller than the eye needs from where this screen is looked at (Comfort.lua)
+local READ = { chat = true, tooltip = true, quest = true, mail = true }
+local reading = 0
+local function sized(group, units)
+  local big = group == "chat" and ns.ask("chatBig") -- people are together; EllesmereUI's chat has its own size
+  if big and not C_AddOns.IsAddOnLoaded("EllesmereUIChat") then units = units * big[3] end
+  return READ[group] and reading > 0 and ns.grown(units, reading) or units
+end
 local function remember()
   if next(was) or not GetFonts then return end
   for _, name in ipairs(GetFonts()) do
@@ -102,13 +110,13 @@ end
 local function applyGroup(group)
   local on = ns.on("fonts")
   local f = on and ns.fontSet(group) or {}
-  local any = f.file or f.flags or f.color or (f.size and f.size ~= 100)
+  local any = f.file or f.flags or f.color or (f.size and f.size ~= 100) or READ[group] and reading > 0 or group == "chat" and ns.ask("chatBig")
   if not any and not touched[group] then return end
   touched[group] = any and true or nil
   for name, w in pairs(was) do
     if w.group == group then
       local o = _G[name]
-      local size, flags = w[2] * (f.size or 100) / 100, f.flags or w[3]
+      local size, flags = sized(group, w[2] * (f.size or 100) / 100), f.flags or w[3]
       if not (f.file and o:SetFont(f.file, size, flags)) then o:SetFont(w[1], size, flags) end
       local c = f.color
       if c then o:SetTextColor(c[1], c[2], c[3], w[7] or 1) else o:SetTextColor(w[4], w[5], w[6], w[7] or 1) end
@@ -122,9 +130,8 @@ local function applyGroup(group)
         local file, size, flags = cf:GetFont()
         was["cf" .. i] = was["cf" .. i] or { file, size, flags or "" }
         local w = was["cf" .. i]
-        if file and not (f.file and cf:SetFont(f.file, w[2] * (f.size or 100) / 100, f.flags or w[3])) then
-          cf:SetFont(w[1], w[2] * (f.size or 100) / 100, f.flags or w[3])
-        end
+        local pt = sized("chat", w[2] * (f.size or 100) / 100)
+        if file and not (f.file and cf:SetFont(f.file, pt, f.flags or w[3])) then cf:SetFont(w[1], pt, f.flags or w[3]) end
       end
     end
   end
@@ -148,6 +155,7 @@ local waiting
 local function applyAll()
   if InCombatLockdown() then waiting = true return end
   waiting = nil
+  reading = ns.readSize()
   remember()
   for _, g in ipairs(ns.FONT_GROUPS) do applyGroup(g[1]) end
   engine()
@@ -161,7 +169,7 @@ ev:SetScript("OnEvent", function(self, e, name)
     if name ~= "WindwardUI" then return end
     self:UnregisterEvent(e)
     if ns.on("fonts") then ns.guard("fonts", engine)() end
-  elseif not ns.on("fonts") then
+  elseif not ns.on("fonts") and ns.readSize() == 0 and reading == 0 then
     return
   elseif e == "PLAYER_REGEN_ENABLED" then
     if waiting then ns.applyFonts() end
@@ -169,3 +177,5 @@ ev:SetScript("OnEvent", function(self, e, name)
     ns.applyFonts()
   end
 end)
+ns.hear("chatSize", ns.applyFonts)
+ns.hear("comfort", function() C_Timer.After(0.3, ns.applyFonts) end)

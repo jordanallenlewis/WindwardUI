@@ -13,6 +13,9 @@ end
 local M = {}
 function M.GetName(o) return o._name end
 function M.GetParent(o) return o._parent end
+function M.IsPlaying() return false end
+function M.IsMouseOver() return false end
+function M.GetBottom(o) local _, b = o:GetRect(); return b end
 function M.IsForbidden() return false end
 function M.IsProtected() return false end
 function M.IsShown(o) return o._shown end
@@ -78,7 +81,7 @@ function M.GetFontString(o) o._fs = o._fs or object("FontString"); return o._fs 
 meta.__index = function(o, k)
   if M[k] then return M[k] end
   if type(k) == "string" then
-    for _, p in ipairs({ "^Set%u", "^Enable%u", "^Register%u", "^Clear%u", "^Highlight", "^Start%u", "^Stop%u", "^Play$" }) do
+    for _, p in ipairs({ "^Set%u", "^Enable%u", "^Register%u", "^Clear%u", "^Highlight", "^Lock%u", "^Unlock%u", "^Start%u", "^Stop%u", "^Play$" }) do
       if k:find(p) then return function() end end
     end
   end
@@ -143,3 +146,12 @@ UISpecialFrames, SlashCmdList = {}, {}
 STANDARD_TEXT_FONT, BLIZZARD_STORE, GAMEMENU_OPTIONS = "f", "Shop", "Options"
 CHAT = {}
 function print(s) CHAT[#CHAT + 1] = tostring(s) end
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+function GetXPExhaustion() return 430 end
+function UnitXPMax() return 1000 end
+function UnitXP() return 100 end
+function IsResting() return true end
+function UnitLevel() return 10 end
+function GetMaxPlayerLevel() return 60 end
+function GetCursorPosition() return 0, 0 end
+function UnitIsDeadOrGhost() return false end

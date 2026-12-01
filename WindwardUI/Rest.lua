@@ -77,3 +77,4 @@ ev:SetScript("OnEvent", function(_, e)
   end
   working()
 end)
+ns.answer("restAway", ns.restAway)

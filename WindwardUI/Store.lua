@@ -69,3 +69,4 @@ function ns.number(v, lo, hi, default)
   if type(v) ~= "number" or v ~= v then return default end
   return math.max(lo, math.min(hi, v))
 end
+ns.hear("open", ns.openStore)

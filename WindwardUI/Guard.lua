@@ -8,7 +8,7 @@ local function look()
   local stage = ns.stage
   if InCombatLockdown() then return end
   if ns.on("layout") then ns.listMoved() end
-  if not ns.on("layout") or not ns.lastOut or ns.windowsOpen and ns.windowsOpen() or ns.padWindow()
+  if not ns.on("layout") or not ns.lastOut or ns.ask("windowsOpen") or ns.padWindow()
     or EllesmereUI and EllesmereUI._unlockActive or _G.EditModeManagerFrame and EditModeManagerFrame:IsShown() then
     since = {}
     stage.clear("yield")

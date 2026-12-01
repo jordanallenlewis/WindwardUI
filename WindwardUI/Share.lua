@@ -138,7 +138,7 @@ if not CreateFrame then return end -- codes alone, for tests outside the game
 
 function ns.myCode()
   local want = ns.wants() or {}
-  for k, w in pairs(ns.placedByHand and ns.placedByHand() or {}) do want[k] = w end
+  for k, w in pairs(ns.placedByHand and ns.ask("placedByHand") or {}) do want[k] = w end
   local opt = {}
   for _, k in pairs(OPTION) do opt[k] = ns.on(k) end
   return ns.encode({ margin = ns.margin(), size = UIParent:GetScale(), opt = opt, want = want })

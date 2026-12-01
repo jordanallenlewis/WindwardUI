@@ -71,3 +71,6 @@ ev:SetScript("OnEvent", function()
   ns.placeXp()
   for _, t in ipairs({ 0, 0.2, 0.6, 1.5, 4 }) do C_Timer.After(t, ns.placeXp) end
 end)
+ns.answer("xpBar", ns.xpBar)
+ns.answer("xpInset", ns.xpInset)
+ns.hear("arranged", ns.placeXp)

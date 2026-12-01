@@ -1,6 +1,6 @@
 """Everything that can be checked without the game. python tests/run.py  (pip install lupa)
 
-  --accept   write tests/layouts.json anew, after a change to the solver that is meant (raise ENGINE in Place.lua first)
+  --accept   write tests/layouts.json anew, after a change to the solver that is meant (raise ENGINE in Solve.lua first)
 """
 import json, os, random, re, sys
 from lupa import lua51 as lupa
@@ -90,9 +90,23 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "rest"):
+        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "rest", "rested", "camp", "bezel"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
+    L, g, ns = start("commands")
+    for c in ("", "help", "layout", "layout on", "fonts on", "fonts off", "rest", "comfort off", "comfort on", "fire", "welcome", "margin 40", "margin x", "restore", "use", "use WUI1-x",
+              "undo", "hide", "hide", "weapon", "refresh", "nonsense", "  ", "news", "screens", "rested on", "camp on"):
+        g.SlashCmdList.WINDWARDUI(c)
+        g.tick()
+    check(ns.on("layout") is True, "/windward layout turned arranging off")
+    log = list(g.WindwardUIDB.padLog.values())
+    check(not any("ERR" in x for x in log), "commands: " + "; ".join(x for x in log if "ERR" in x))
+    L, g, ns = start("thin", pad=True)
+    for n in (1, 2, 3):
+        ns.thin = L.eval("function() return %d end" % n)
+        g.tick()
+    log = list(g.WindwardUIDB.padLog.values())
+    check(not any("ERR" in x for x in log), "thin: " + "; ".join(x for x in log if "ERR" in x))
     L, g, ns = start("guard")
     boom = ns.guard("test part", L.eval("function() error('x') end"))
     for _ in range(40):
@@ -223,7 +237,7 @@ def codes():
     L = runtime()
     g = L.globals()
     g.WindwardUIDB = L.table()
-    ns = load(L, ("Core.lua", "Store.lua", "Share.lua"))
+    ns = load(L, ("Core.lua", "Bus.lua", "Store.lua", "Share.lua"))
     T = L.table_from
     for c, (margin, size, opt) in CODES.items():
         d = ns.decode(c)
@@ -258,7 +272,9 @@ def codes():
 L0 = lupa.LuaRuntime(unpack_returned_tuples=True)
 NS0 = L0.table()
 L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Catalog.lua"), NS0)
-L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Place.lua"), NS0)
+L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Solve.lua"), NS0)
+for _f in ("Theme.lua", "Devices.lua", "Comfort.lua"):
+    L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, _f), NS0)
 T = L0.table_from
 SIZE = dict(xp=[851, 15], rep=[851, 15], chat=[495, 217], dm1=[300, 200], dm2=[300, 200], tip=[280, 165], buffs=[439, 129], debuffs=[295, 76],
             queue=[45, 45], durability=[58, 75], boss=[232, 420], tot=[120, 49], focus=[232, 100], speech=[570, 155], group=[321, 299],
@@ -267,7 +283,7 @@ PLACED = ["dm1", "dm2", "tip", "buffs", "debuffs", "queue", "durability", "boss"
 COMES_AND_GOES = {"party", "alerts", "speech", "tip"}  # may cover what is under them when there is no room
 
 
-def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=None, k=1, wide=False, raw=False):
+def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=None, k=1, wide=False, raw=False, side=0):
     C = W / 2
     s = {n: T(v) for n, v in SIZE.items() if have is None or n in have}
     s["mm"], s["mmMove"], s["mmInset"] = T([W - 270 * k, H - 330 * k, 250 * k, 310 * k]), True, 27 * k
@@ -277,6 +293,7 @@ def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=
     s["units"] = T({"target": T([C + 139 * k, 350 * k + Y, 278 * k, 120 * k]), "player": T([C - 417 * k, 350 * k + Y, 278 * k, 120 * k])})
     s["dmShown"] = s["groupShown"] = True
     s["wide"] = wide or None
+    s["side"] = side or None
     s["obs"] = T([T(list(o)) for o in obs])
     if pad:
         s["ring"] = T(dict(w=656 * k, h=202 * k, low=-47 * k, high=123 * k, half=174 * k))
@@ -319,7 +336,7 @@ def sound(name, W, H, M, r, strict):
 # ---- who decides what is visible
 def visible():
     L = runtime()
-    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Sense.lua"))
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Rules.lua"))
     f = L.execute("""
       local f = { a = 0.8 }
       function f:GetAlpha() return self.a end
@@ -348,7 +365,7 @@ def visible():
     check(abs(f.a - 0.5) < 1e-6, "stage: not back at once")
     # a secret can only be kept and given back
     L.execute("SECRET = setmetatable({}, { __index = function() error('compared') end }); function issecretvalue(v) return v == SECRET end")
-    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Sense.lua"))
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Rules.lua"))
     g = L.execute("local f = { a = SECRET } function f:GetAlpha() return self.a end function f:SetAlpha(v) self.a = v end function f:GetName() return 'Y' end return f")
     ns.stage.vote(g, "rest", 0, 1.2)
     check(g.a == 0, "stage: a secret is not out of sight at once")
@@ -387,10 +404,158 @@ def visible():
             check(n not in names and not ns.catalog.like(n, grp.like), f"rest: {n} is in {k}")
 
 
-def clashes(W, H, M, pad):
+def clashes(W, H, M, pad, thin=1, dev=None):
     """what is on something else, with what a player on their own has"""
-    s, o = solved(W, H, M, pad, True, have=set(SIZE) - {"boss", "group", "rolls", "speech", "tip", "focus", "dm2"}, raw=True)
-    return list(NS0.clashes(W, H, M, s, o).values())
+    gone = {k for k, at in NS0.catalog.THIN.items() if thin >= at}
+    obs, side = [], 0
+    if dev is not None:
+        side = dev.corner * H
+        if dev.island:
+            iw, ih = dev.island[1] * W, dev.island[2] * H
+            obs = [(0, H / 2 - ih / 2, iw, ih), (W - iw, H / 2 - ih / 2, iw, ih)]
+    s, o = solved(W, H, M, pad, True, obs, have=set(SIZE) - {"boss", "group", "rolls", "speech", "tip", "focus", "dm2"} - gone, raw=True, side=side)
+    return list(NS0.clashes(W, H, M, s, o).values()) + [k + " astray" for k in NS0.astray(W, H, M, s, o).values()]
+
+
+def layers():
+    """no file uses what a higher layer defines: upwards only by the bus"""
+    layer, n = {}, -1
+    for l in TOC.splitlines():
+        if re.match(r"# (\w+)$", l):
+            n += 1
+        elif l.strip().endswith(".lua"):
+            layer[l.strip()] = n
+    check(n == 5, f"{n + 1} layers")
+    src = {f: re.sub(r"--[^\n]*", "", read(ADDON, f)) for f in LUA}
+    where = {}
+    for f in LUA:
+        for m in re.finditer(r"function ns\.(\w+)|^\s*(ns\.\w+(?:, ns\.\w+)*) = ", src[f], re.M):
+            for k in [m.group(1)] if m.group(1) else re.findall(r"ns\.(\w+)", m.group(2)):
+                if k not in where or layer[f] < layer[where[k]]:
+                    where[k] = f
+    for f in LUA:
+        for k in set(re.findall(r"\bns\.(\w+)", src[f])):
+            check(k not in where or layer[where[k]] <= layer[f], f"{f} uses ns.{k} of {where.get(k)}, a layer above")
+    every = "".join(src.values())
+    heard, told = set(re.findall(r'ns\.hear\("(\w+)"', every)), set(re.findall(r'ns\.emit\("(\w+)"', every))
+    check(heard == told, f"told and not heard, or the other way: {heard ^ told}")
+    asked, known = set(re.findall(r'ns\.ask\("(\w+)"', every)), set(re.findall(r'ns\.answer\("(\w+)"', every))
+    check(asked == known, f"asked and not answered, or the other way: {asked ^ known}")
+    for f in LUA:
+        if layer[f] == 2 or f == "Devices.lua":
+            check(not re.search(r"\b(CreateFrame|C_Timer|GetTime)\b", src[f]), f"{f} asks the game")
+
+
+def bus():
+    L = runtime()
+    ns = load(L, ("Core.lua", "Bus.lua"))
+    L.execute("N = 0 LOG = {}")
+    ns.plog = L.eval("function(s) LOG[#LOG + 1] = s end")
+    ns.emit("x")
+    ns.hear("x", L.eval("function() error('boom') end"))
+    ns.hear("x", L.eval("function(v) N = N + v end"))
+    ns.emit("x", 2)
+    check(L.globals().N == 2 and "ERR" in L.globals().LOG[1], "bus: an error of one listener reached another")
+    check(ns.ask("nobody") is None, "bus: nobody answers")
+    ns.answer("y", L.eval("function(a) return a + 1 end"))
+    check(ns.ask("y", 2) == 3, "bus: no answer")
+
+
+# ---- whatever is behind the glass
+def legible():
+    C = NS0.theme.C
+    rgb = lambda k: [C[k][i] for i in (1, 2, 3, 4)]
+    over = lambda top, under: [top[i] * top[3] + under[i] * (1 - top[3]) for i in range(3)]
+    def lum(c):
+        r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c[:3])
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    for name, world in {"snow": (0.86, 0.89, 0.94), "sand": (0.85, 0.72, 0.5), "fire": (1, 0.6, 0.2), "grass": (0.35, 0.5, 0.2), "cave": (0, 0, 0)}.items():
+        pane = over(rgb("bg"), world)
+        on = {"pane": pane, "card": over(rgb("card"), pane), "side": over(rgb("side"), pane)}
+        on["hover"] = over(rgb("hover"), on["card"])
+        on["list"] = over(rgb("solid"), world)
+        for key in ("text", "dim", "leaf", "gold"):
+            for k, c in on.items():
+                a, b = lum(rgb(key)), lum(c)
+                r = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+                check(r >= (4.5 if key in ("text", "dim") and k != "hover" else 3.5), f"{key} on {k} over {name}: {r:.1f} to 1")
+        for key in ("title", "plain", "quiet", "bronze"):
+            a, b = lum(rgb(key)), lum(over(rgb("ground"), world))
+            r = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+            check(r >= (4.5 if key != "bronze" else 3), f"{key} in the world over {name}: {r:.1f} to 1")
+        for k in ("deep", "lift"):
+            r = 1.05 / (lum(over(rgb(k), on["pane"])) + 0.05)
+            check(r >= 4.5, f"ink on {k} over {name}: {r:.1f} to 1")
+
+
+# ---- how large, on what
+def comfort():
+    dev = lambda w, h, pad=True, kind=None: NS0.device(w, h, pad, kind)
+    for (w, h, pad), kind in {(2622, 1206, True): "phone", (1206, 2622, True): "phone", (2034, 1398, True): "phone", (2670, 1878, True): "duo", (2853, 2007, False): "duo",
+                              (1335, 939, True): "duo", (2732, 2048, True): "tablet", (1280, 800, True): "handheld", (1280, 800, False): "laptop",
+                              (3840, 2160, True): "monitor", (1920, 1080, False): "monitor", (1600, 739, True): "phone", (5120, 1440, False): "monitor"}.items():
+        check(dev(w, h, pad).kind == kind, f"{w}x{h} is taken for a {dev(w, h, pad).kind}")
+    check(dev(3840, 2160, True, "tv").kind == "tv" and dev(3840, 2160, True, "tv").guess is False, "the player's word does not count")
+    check(dev(3840, 2160, True, "nonsense").kind == "monitor" and dev(0, 0).kind is not None and dev(None, None).kind is not None, "odd screens")
+    check(abs(NS0.arc(12, 768 / NS0.sizeFor(12.5, 300, 60), 300, 60) - 12.5) < 0.01, "arc and size do not agree")
+    check(abs(NS0.arc(NS0.readable(0.9, 300, 60), 768 / 0.9, 300, 60) - 16) < 0.05, "readable text is not")
+    check(NS0.grown(12, 40) == 12 * NS0.UPTO and NS0.grown(12, 10) == 12 and NS0.grown(12, None) == 12, "grown")
+    for (w, h) in ((1920, 1080), (2560, 1440), (2560, 1600), (3840, 2160), (3440, 1440), (1920, 1200), (1366, 768), (1280, 800), (1280, 720), (5120, 1440),
+                   (2622, 1206), (2868, 1320), (2736, 1260), (2556, 1179), (2034, 1398), (2670, 1878), (2853, 2007), (2732, 2048), (2360, 1640), (2266, 1488), (1334, 750)):
+        for pad in (True, False):
+            for kind in (None, "tv", "phone", "tablet"):
+                d = dev(w, h, pad, kind)
+                clean = lambda v, thin: not clashes(768 / v * w / h, 768 / v, 20, pad, thin, d)
+                v, thin, text = NS0.comfort(d, clean)
+                name = f"{w}x{h} {d.kind} {'pad' if pad else 'kbm'}"
+                a = NS0.arc(12, 768 / v, d.mm, d.cm)
+                if "-v" in sys.argv and kind is None:
+                    print(f"{name}: {d.diag} in at {d.cm} cm: size {v:.2f} thin {thin}, 12 units {a:.1f}', least text {text:.1f}, has {NS0.arc(NS0.grown(13, text), 768 / v, d.mm, d.cm):.1f}'")
+                check(0.64 <= v <= 1.2 and 1 <= thin <= d.dense, f"{name}: size {v} thin {thin}")
+                check(a >= 12.3 or v >= 1.19 or not clean(v + 0.05, thin), f"{name}: {a:.1f} minutes of arc at {v}, and there is room")
+                c = clashes(768 / v * w / h, 768 / v, 20, pad, thin, d)
+                check(not c, f"{name} at {v:.2f}: {c}")
+
+
+# ---- rested, and by the fire
+def camp():
+    L = runtime()
+    ns = load(L, ("Core.lua", "Bus.lua", "Rules.lua"))
+    T = L.table_from
+    g = lupa.LuaRuntime(unpack_returned_tuples=True)
+    r = g.table()
+    g.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Rested.lua"), r)
+    for a, w in {(430, 1000, False, 10, 60): ("Rested 43%", 43), (430, 1000, True, 10, 60): ("Resting 43%", 43), (1500, 1000, True, 10, 60): ("Fully rested 150%", 150),
+                 (None, 1000, True, 10, 60): ("Resting 0%", 0), (1, 1000, False, 10, 60): ("Rested 1%", 1)}.items():
+        check(r.restedText(*a) == w, f"rested {a}: {r.restedText(*a)}")
+    check(r.restedText(5, 10, True, 60, 60) is None and r.restedText(5, 0, True, 1, 60) is None and r.restedText(None, None, True, None, None) is None, "rested: at the cap")
+    mem = [L.table()]
+    for x in (19, 40, 300):
+        for w, h in ((495, 217), (430, 120), (200, 400), (0, 0)):
+            for right, top in ((980, 670), (500, 260), (100, 50)):
+                kw, kh, kt = ns.chatGrown(x, 60, w, h, right, top)
+                check(1 <= kw <= 1.6 and 1 <= kh <= 1.75 and 1 <= kt <= 1.4, f"chat grown {kw} {kh} {kt}")
+                check(kw == 1 or x + w * kw <= right + 0.01, "chat grown past where it may")
+                check(kh == 1 or 60 + h * kh <= top + 0.01, "chat grown past the top")
+    at = lambda now, **f: ns.campState(T(f), mem[0], now)
+    check(at(0) is None and at(1, near=True) == "near" and at(2, warm=60, near=True) == "warming", "camp: coming to a fire")
+    check(at(60, warm=60, benefit=3660) == "blessed" and at(64, benefit=3660) == "blessed" and at(68, warm=90, benefit=3660) == "fireside", "camp: benefits")
+    check(at(69, benefit=3660) == "fireside" and at(75, benefit=3660, moving=True) is None and at(76, near=True, benefit=3660) is None, "camp: away, and gone for a moment")
+    check(at(200, warm=True, benefit=7000) == "blessed" and at(201, combat=True, benefit=7000) is None and at(202, warm=True, benefit=7000) == "fireside", "camp: again, and combat")
+    for i in range(10):
+        check(all(at(203 + i * 60 + k, warm=True, benefit=7060 + i * 60) == "fireside" for k in range(0, 60, 5)), "camp: received again every minute is no news")
+    check(mem[0].renewed, "camp: renewed")
+    check(at(1000, dead=True, warm=True) is None, "camp: dead")
+    mem[0] = L.table() # a fire without a camp: the minute ends with nothing
+    check(at(0, near=True) == "near" and at(1, warm=61, near=True) == "warming" and at(60, warm=61, near=True) == "warming", "camp: bare fire")
+    check(at(61, near=True) == "warming" and all(at(k, near=True) == "fireside" for k in range(65, 201, 5)), "camp: bare fire, the minute over")
+    check(at(201, near=True, moving=True) is None and at(206, near=True) is None and at(207, near=True, warm=267) == "warming", "camp: bare fire, up and down again")
+    mem[0] = L.table()
+    check(at(1, warm=61, near=True) == "warming" and at(20, near=True, moving=True) == "near", "camp: got up early")
+    mem[0] = L.table()
+    check(at(5, benefit=999) is None, "camp: benefits that were there at the start")
+    for s, w in {-5: "0 s", 0.2: "1 s", 60: "60 s", 120: "2 min", 3599: "1 h", 3600: "1 h", 2700: "45 min"}.items():
+        check(ns.span(s) == w, f"span {s}: {ns.span(s)}")
 
 
 SCREENS = {"4:3": 1600, "3:2": 1800, "16:10": 1920, "16:9": 2133, "18:9": 2400, "19.5:9": 2600, "21:9": 2800, "32:9": 4267}
@@ -414,13 +579,8 @@ def solver():
             def at(v):
                 H = 768 / v
                 return H * pw / ph, H
-            def clean(v):
-                W, H = at(v)
-                return not clashes(W, H, 20, pad)
-            v = NS0.legible(ph, clean)
-            check(0.64 <= v <= 1 and (v > 0.64) <= (ph < 1080), f"{pw}x{ph}: size {v}")
             for M in (0, 20, 60):
-                W, H = at(v if M == 20 else 0.64)
+                W, H = at(0.64)
                 c = clashes(W, H, M, pad)
                 check(not c, f"{pw}x{ph} {'pad' if pad else 'kbm'} margin {M}: {c}")
     # what stands on the edge stays within the margin, however far out another screen left it
@@ -489,11 +649,11 @@ def solver():
         return
     gold = json.load(open(GOLD))
     changed = [n for n in now if gold["layouts"].get(n) != now[n]]
-    check(not changed, f"{len(changed)} layouts changed ({', '.join(changed[:4])}). Meant? Raise ENGINE in Place.lua, then run with --accept.")
+    check(not changed, f"{len(changed)} layouts changed ({', '.join(changed[:4])}). Meant? Raise ENGINE in Solve.lua, then run with --accept.")
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, fonts, settings, autopilot, codes, visible, solver):
+for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

@@ -132,8 +132,10 @@ f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
   elseif b == "PAD2" and ns.on("chatkey") then
     held(b, function()
       ns.toggleChat()
-      if UIErrorsFrame then UIErrorsFrame:AddMessage(ns.chatHidden() and "Chat hidden. Hold B to show it." or "Chat shown.", 0.49, 0.95, 0.6) end
+      if UIErrorsFrame then UIErrorsFrame:AddMessage(ns.chatHidden() and "Chat hidden. Hold B to show it." or "Chat shown.", 1, 0.82, 0) end
     end)
+  elseif b == "PAD4" and ns.ask("campShown") then
+    held(b, function() ns.emit("campFocus") end)
   elseif both and b == "PADDDOWN" and hiddenNow() then
     ns.toggleChat(false) -- the game opens the chat with these
   end
@@ -148,4 +150,155 @@ end
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT", "ADDONS_UNLOADING" }) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_LOGOUT" or e == "ADDONS_UNLOADING" then giveBack() else C_Timer.After(1, arm) end
+end)
+ns.hear("chatAway", ns.chatAway)
+
+-- People are together: the chat does not fade, and a pale rim shows where it is; a word from someone lights it up.
+local KEY, social, keptFade = "idleFadeEnabled", false, nil
+local halo
+-- lines that have gone out of sight with time are there again, too
+local lines = {}
+local function keepLines(on)
+  if on then
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+      local f = _G["ChatFrame" .. i]
+      if f and lines[f] == nil and f.GetFading and f.SetFading and f:GetFading() then
+        lines[f] = true
+        f:SetFading(false)
+      end
+    end
+  else
+    for f in pairs(lines) do f:SetFading(true) end
+    lines = {}
+  end
+end
+local function fadeBack()
+  keepLines(false)
+  if not keptFade then return end
+  keptFade.cfg[KEY] = keptFade.v
+  keptFade = nil
+end
+local function build()
+  local T = ns.theme
+  halo = CreateFrame("Frame", "WindwardUIHalo", UIParent)
+  halo:SetFrameStrata("BACKGROUND")
+  halo:EnableMouse(false)
+  local rim = T.shape(halo, "line", T.C.warm, "BORDER")
+  rim:SetBlendMode("ADD")
+  halo:SetAlpha(0)
+  halo.level, halo.glow = 0, 0
+  halo:SetScript("OnUpdate", function(self, dt)
+    self.glow = math.max(0, self.glow - dt / 2.5)
+    self.level = social and math.min(1, self.level + dt) or math.max(0, self.level - dt)
+    local gone = hiddenNow() or away
+    self:SetAlpha(gone and 0 or self.level * (0.25 + 0.5 * self.glow))
+    if self.level == 0 and not social then self:Hide() end
+  end)
+end
+local function place()
+  local f = _G.ChatFrame1
+  local p = f and f:GetLeft() and ns.chatPad()
+  if not p then return end
+  local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  halo:ClearAllPoints()
+  halo:SetPoint("TOPLEFT", f, "TOPLEFT", -p[1] / k, p[4] / k)
+  halo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", p[3] / k, -p[2] / k)
+end
+ns.hear("social", function(on)
+  if on == social then return end
+  social = on
+  local c = euiChat()
+  if on then
+    if c and not keptFade then
+      keptFade = { cfg = c, v = c[KEY] }
+      c[KEY] = false
+    end
+    keepLines(true)
+    if not halo then build() end
+    place()
+    halo:Show()
+  else
+    fadeBack()
+  end
+  if c then EllesmereUI.RequestVisibilityUpdate() end
+end)
+-- ... and it is large: the center of things for as long as they sit together. Not in a fight: what is large then stays so
+-- until it is over (everything is arranged around it), and nothing grows.
+local big, keptSize, due = nil, nil, {}
+-- by two corners: a size that is set lets the game lay out its tabs in the name of an addon, and whispers break on that
+local function corners(f, w, h)
+  local p = f.SetPointBase or f.SetPoint
+  local l, b = f:GetLeft(), f:GetBottom()
+  if not l then return end
+  ;(f.ClearAllPointsBase or f.ClearAllPoints)(f)
+  p(f, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+  p(f, "TOPRIGHT", UIParent, "BOTTOMLEFT", l + w, b + h)
+end
+local function euiSize(c, k)
+  local set = EllesmereUI.SetChatWindowSize
+  if k and not keptSize then
+    local f = _G.ChatFrame1
+    local font = c.chatFontSize or select(2, f:GetFont())
+    if type(font) ~= "number" then return end
+    local w, h = f:GetWidth(), f:GetHeight()
+    keptSize = { cfg = c, size = c.chatSize, font = c.chatFontSize, edit = c.editBoxFontSize, w = w, h = h, pts = {} }
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+      local _, pt = GetChatWindowInfo(i)
+      if type(pt) == "number" and pt > 0 then keptSize.pts[i] = pt end
+    end
+    c.chatSize = { w = math.floor(w * k[1]), h = math.floor(h * k[2]) }
+    c.chatFontSize = math.floor(font * k[3] + 0.5)
+    if c.editBoxFontSize then c.editBoxFontSize = math.floor(c.editBoxFontSize * k[3] + 0.5) end
+    corners(f, c.chatSize.w, c.chatSize.h)
+    if set then for i, pt in pairs(keptSize.pts) do pcall(set, i, math.floor(pt * k[3] + 0.5)) end end
+  elseif not k and keptSize then
+    local s = keptSize
+    keptSize = nil
+    s.cfg.chatFontSize, s.cfg.editBoxFontSize = s.font, s.edit
+    -- one that had no size of its own there gets its old one for a moment, so that it goes back
+    s.cfg.chatSize = s.size or { w = s.w, h = s.h }
+    corners(_G.ChatFrame1, s.w, s.h)
+    if not s.size then C_Timer.After(8, function() if not keptSize then s.cfg.chatSize = nil end end) end
+    if set then for i, pt in pairs(s.pts) do pcall(set, i, pt) end end
+  else
+    return
+  end
+  if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
+end
+local function grow(on)
+  if InCombatLockdown() then return end
+  local f = _G.ChatFrame1
+  if on then
+    local l, b, w, h = f:GetRect()
+    if not l then return end
+    local q = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local W, H, p = UIParent:GetWidth(), UIParent:GetHeight(), ns.chatPad() or { 0, 0, 0, 0 }
+    local ring = ns.ask("ringAt")
+    local right = math.min(W * 0.46, ring and ring[1] or W) - p[3] - 12 * ns.unit()
+    local kw, kh, kt = ns.chatGrown(l * q, b * q, w * q, h * q, right, H * 0.56 - p[4])
+    big = { kw, kh, kt }
+  else
+    big = nil
+  end
+  local c = euiChat()
+  if keptSize or c then euiSize(c, big) end
+  ns.plog(big and ("chat large %.2f %.2f %.2f"):format(big[1], big[2], big[3]) or "chat as it was")
+  ns.emit("chatSize")
+  C_Timer.After(1.5, function() if halo then place() end end)
+end
+ns.answer("chatBig", function() return big end)
+ns.hear("social", function(on) if on ~= due.on then due = { on = on, at = GetTime() + (on and 0.5 or 2) } end end)
+C_Timer.NewTicker(0.5, ns.guard("chat", function()
+  if due.on ~= nil and (big ~= nil) ~= due.on and GetTime() > due.at then grow(due.on) end
+end))
+local ears = CreateFrame("Frame")
+for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_WHISPER" }) do
+  pcall(ears.RegisterEvent, ears, e)
+end
+for _, e in ipairs({ "PLAYER_LOGOUT", "ADDONS_UNLOADING" }) do pcall(ears.RegisterEvent, ears, e) end
+ears:SetScript("OnEvent", function(_, e)
+  if e == "PLAYER_LOGOUT" or e == "ADDONS_UNLOADING" then
+    fadeBack()
+    if keptSize then euiSize(nil, nil) end
+  elseif halo and social then halo.glow = 1 end
 end)

@@ -13,7 +13,7 @@
 - **Share a layout as a code.** One short line of text. Whoever pastes it gets your layout, fitted to their screen.
 - **Leaves your settings alone.** Unless you turn on Autopilot, no other addon's settings are written. Positions and Edit Mode never are. Turn it off, reload, and everything is back where you had it.
 - **Watches the result.** A frame that appears later and lands on something is arranged around. Where there is no room for both, what can be missed steps aside.
-- **Legible.** With Autopilot, the interface gets larger on screens with few lines, as far as everything fits.
+- **Easy on the eyes.** With Autopilot, the size of the interface and its text follows the size of the screen and how far away it is looked at from, measured in minutes of arc. Phones, iPhone Duo, handhelds, tablets, laptops, monitors and TVs; where there is less room, what can be missed steps aside.
 - **Survives updates.** Your layout stays as it is when the addon is updated, and a copy of your settings is made before they change.
 
 ## Autopilot
@@ -27,6 +27,9 @@ It uses EllesmereUI, Questie, Shortest Path Forever, OpenMap, OpenMap Minimap, S
 Out of the box it only arranges. Everything below is an extra, off until you turn it on:
 
 - Rest: in inns and cities, buffs and what is for a fight fade away while nothing is going on
+- Campfires: a warm light and embers while sitting works, a countdown, a chat that grows for as long as you sit, and the people around one press away
+- The minimap as a plain picture: its frame and buttons only while the mouse is on it (with OpenMap Minimap)
+- How much rested experience there is, in percent, at the XP bar
 - The XP bar on the top edge: Better Forever XP's, or EllesmereUI's
 - With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
 - The button to press (the interact key with a keyboard), over whoever or whatever it is for; with a controller also a list of what the buttons do while LB + RB are held
@@ -65,12 +68,15 @@ From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download
 | `/windward autopilot` | The Autopilot page |
 | `/windward hide` | Hide or show the chat |
 | `/windward welcome` | The first question again |
+| `/windward fire` | What a campfire looks like |
 | `/windward rest on` | Fade combat elements in inns and cities |
 | `/windward help` | All commands |
 
 ## Streaming to other devices
 
 In Moonlight, choose the native resolution of each device and let the host change the display to it (Sunshine, Apollo and Vibepollo can). The game takes that resolution and WindwardUI takes up the layout it keeps for it. A device seen for the first time is arranged at once and added to the Screens page.
+
+An iPhone, iPhone Duo or iPad is recognized by its own resolution, and its camera and round corners are kept clear. A resolution that many screens share (1920x1080, 3840x2160) is taken for a monitor: if it is a TV or a phone, change it once on the Screens page.
 
 ## Good to know
 

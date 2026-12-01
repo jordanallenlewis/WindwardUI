@@ -2,7 +2,7 @@
 ## Title: WindwardUI
 ## Notes: Change screens, not settings. Arranges your interface for any screen size and aspect ratio, around your other addons. /windward
 ## Author: jordanallenlewis
-## Version: 2.0.0
+## Version: 3.0.0
 ## X-Curse-Project-ID: 1845112
 ## IconTexture: Interface\AddOns\WindwardUI\Media\leaf
 ## AddonCompartmentFunc: WindwardUI_Toggle
@@ -10,28 +10,44 @@
 ## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever, Questie, Leatrix_Plus, DialogueUI, Baganator, BetterForeverXP
 ## SavedVariables: WindwardUIDB
 ## SavedVariablesPerCharacter: WindwardUICharDB
+# kernel
 Core.lua
+Bus.lua
 Store.lua
+# knowledge
 Catalog.lua
+Devices.lua
+Theme.lua
+# policy
+Rules.lua
+Comfort.lua
+Solve.lua
+# effect
 Stage.lua
 Sense.lua
+Screens.lua
+Share.lua
+Fonts.lua
+Place.lua
+Room.lua
+# experience
 Controller.lua
 Map.lua
 Layout.lua
 Focus.lua
 Xp.lua
-Screens.lua
-Share.lua
-Fonts.lua
+Rested.lua
 Windows.lua
 Chat.lua
+Bezel.lua
 Route.lua
 Prompt.lua
-Starter.lua
-Place.lua
-Room.lua
 Rest.lua
+Camp.lua
 Guard.lua
+# shell
+Starter.lua
 Changes.lua
 Menu.lua
 Welcome.lua
+Commands.lua

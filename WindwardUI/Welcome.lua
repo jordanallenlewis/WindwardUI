@@ -9,7 +9,7 @@ local function answer(v)
   if card then card:Hide() end
 end
 local function build()
-  local ui = ns.ui
+  local ui = ns.theme
   local C = ui.C
   card = CreateFrame("Frame", "WindwardUIWelcome", UIParent)
   card:Hide()
@@ -17,8 +17,7 @@ local function build()
   card:SetPoint("CENTER")
   card:SetFrameStrata("DIALOG")
   card:EnableMouse(true)
-  ui.shape(card, "round", C.bg)
-  ui.shape(card, "line", C.line, "BORDER")
+  ui.solidify(card, ui.glass(card, true))
   local leaf = ui.art(card, "leaf")
   leaf:SetSize(84, 84)
   leaf:SetPoint("TOP", 0, -20)
@@ -30,9 +29,12 @@ local function build()
   s:SetPoint("TOP", t, "BOTTOM", 0, -10)
   local go = ui.button(card, "Set everything up", 250, nil, function()
     if InCombatLockdown() then return end
+    -- the reload first: it comes when this is done, and what is done here uses up the press that allows it
+    C_UI.Reload()
     if ns.starterApply() then
       answer("done")
-      C_UI.Reload()
+      -- refused all the same: the page that says so, with the button for it
+      C_Timer.After(2, function() if ns.ToggleMenu and not InCombatLockdown() then ns.ToggleMenu("autopilot") end end)
     end
   end, true)
   go:SetPoint("BOTTOMRIGHT", card, "BOTTOM", -8, 26)
@@ -62,7 +64,7 @@ local function build()
   tinsert(UISpecialFrames, "WindwardUIWelcome")
 end
 local function quiet()
-  if InCombatLockdown() or not UIParent:IsVisible() or ns.windowsOpen and ns.windowsOpen() or ns.padWindow() then return false end
+  if InCombatLockdown() or not UIParent:IsVisible() or ns.ask("windowsOpen") or ns.padWindow() then return false end
   for _, n in ipairs({ "CinematicFrame", "MovieFrame", "EllesmereUIPopupFrame" }) do
     local f = _G[n]
     if type(f) == "table" and f.IsShown and f:IsShown() then return false end
@@ -84,7 +86,9 @@ function ns.welcome()
   if not card then build() end
   card:Show()
 end
-local NEW = { rest = "combat elements fade while you rest in an inn or a city" }
+local NEW = { rest = "combat elements fade while you rest in an inn or a city", rested = "rested experience stands at the XP bar",
+  bezel = "the minimap's frame and buttons show with the mouse on it",
+  camp = "campfires glow, count down and bring people together" }
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()

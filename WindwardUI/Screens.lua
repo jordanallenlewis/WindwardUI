@@ -52,6 +52,7 @@ end
 -- interface size: EllesmereUI keeps its own, the game's setting otherwise
 local function setScale(v)
   if InCombatLockdown() or math.abs(UIParent:GetScale() - v) < 0.003 then return end
+  ns.emit("scaling")
   local pp = EllesmereUI and EllesmereUI.PP
   if pp and pp.SetUIScale then
     pcall(pp.SetUIScale, v)
@@ -73,8 +74,29 @@ local function takeUp()
   if v then setScale(v) end
 end
 
--- With Autopilot on and no size chosen for a screen: one that can be read on it, worked out once per screen and taken up
--- again with it. A size the player sets (here, in EllesmereUI or in the game) stands.
+-- What this screen is (Devices.lua), and what suits it (Comfort.lua). With Autopilot on and no size chosen for a screen:
+-- one that can be read from where it is looked at, worked out once per screen, device and kind of screen, and taken up again
+-- with it. A size the player sets (here, in EllesmereUI or in the game) stands.
+function ns.thisDevice()
+  local w, h = physical()
+  return ns.device(w, h, ns.livePad(), ns.screen().kind)
+end
+function ns.setKind(kind)
+  local s = ns.screen()
+  s.kind = kind
+  s.auto, s.autoFor = nil, nil
+  ns.autoSize()
+  ns.emit("comfort")
+end
+local function active() return ns.on("comfort") and ns.ask("starterOn") and true or false end
+-- how thin the interface is here (1: all of it) and the least size of text that is read, in units
+function ns.thin() return active() and ns.number(ns.screen().thin, 1, 3, 1) or 1 end
+function ns.readSize()
+  if not active() then return 0 end
+  local d = ns.thisDevice()
+  return ns.readable(UIParent:GetScale(), d.mm, d.cm)
+end
+
 -- a screen with no size worked out: the one another screen got does not stay
 local function leave()
   local db = WindwardUIDB
@@ -83,32 +105,53 @@ local function leave()
   if type(was.auto) == "number" and db.sizeWas and math.abs(UIParent:GetScale() - was.auto) < 0.01 then setScale(db.sizeWas) end
   db.sized, db.sizeWas = nil, nil
 end
+local tries = 0
 local function auto()
-  if not (ns.starterOn and ns.starterOn()) or not ns.fitsAt then return end
-  local s, w, h = ns.screen(), physical()
+  if not active() or InCombatLockdown() then return end
+  local s = ns.screen()
   if s.scale or WindwardUIDB.baseScale then return end
   if s.auto == false then return leave() end
-  if not s.auto then
-    if s.layouts and next(s.layouts) and h >= 1080 then return leave() end
-    local ok, v = pcall(ns.legible, h, function(v) return ns.fitsAt(v, w, h) end)
+  local d, w, h = ns.thisDevice(), physical()
+  local for_ = ("%s %.1f %d %s"):format(d.kind, d.diag, d.cm, ns.livePad() and "pad" or "kbm")
+  if not s.auto or s.autoFor ~= for_ then
+    -- nothing has been arranged yet: too early to say what fits
+    if not ns.ask("ready") then
+      if tries < 10 then tries = tries + 1; C_Timer.After(1, ns.autoSize) end
+      return
+    end
+    tries = 0
+    local ok, v, thin = pcall(ns.comfort, d, function(v, dense) return ns.ask("fitsAt", v, w, h, dense) end)
     if not ok then plog("size ERR " .. tostring(v)) return end
-    s.auto = v
-    plog(("size for %s: %.2f"):format(ns.screenKey(), v))
+    if s.auto and WindwardUIDB.sized == ns.screenKey() and math.abs(UIParent:GetScale() - s.auto) > 0.01 then
+      s.auto = false -- changed by the player since
+      return
+    end
+    s.auto, s.thin, s.autoFor = v, thin, for_
+    WindwardUIDB.sized = WindwardUIDB.sized ~= ns.screenKey() and WindwardUIDB.sized or nil
+    local _, why = ns.ask("fitsAt", v + 0.04, w, h, thin)
+    plog(("size for %s (%s): %.2f thin %d read %.1f, larger: %s"):format(ns.screenKey(), for_, v, thin, ns.readable(v, d.mm, d.cm), tostring(why)))
   end
   if WindwardUIDB.sized == ns.screenKey() then
     if math.abs(UIParent:GetScale() - s.auto) > 0.01 then s.auto = false end -- changed by the player since
     return
   end
+  -- a controller, and a resolution many screens have: it may be a TV, a phone or a handheld
+  if d.guess and ns.livePad() and not s.told then
+    s.told = true
+    print(("|cff7cf29aWindwardUI|r This screen is taken for a %s of %d inches. If it is a TV, a phone or a handheld, say so: /windward screens"):format(d.name:lower(), math.floor(d.diag + 0.5)))
+  end
   WindwardUIDB.sized = ns.screenKey()
   WindwardUIDB.sizeWas = WindwardUIDB.sizeWas or UIParent:GetScale()
   setScale(s.auto)
+  ns.emit("comfort")
 end
-ns.autoSize = auto
+ns.autoSize = ns.guard("screens", auto)
 function ns.unsize()
   local back = WindwardUIDB.sizeWas
-  for _, s in pairs(all()) do s.auto = nil end
+  for _, s in pairs(all()) do s.auto, s.autoFor, s.thin = nil, nil, nil end
   WindwardUIDB.sized, WindwardUIDB.sizeWas = nil, nil
   if back then setScale(back) end
+  ns.emit("comfort")
 end
 
 local now, waiting
@@ -122,9 +165,9 @@ local function check()
   ns.screen().seen = date("%Y-%m-%d")
   takeUp()
   if changed then plog("screen now " .. k) end
-  if changed and ns.replayLayout then
-    pcall(ns.replayLayout, true)
-    for _, t in ipairs({ 0, 0.3 }) do C_Timer.After(t, function() pcall(ns.replayLayout, true) end) end
+  if changed then
+    ns.emit("screen")
+    for _, t in ipairs({ 0, 0.3 }) do C_Timer.After(t, function() ns.emit("screen") end) end
   end
 end
 local ev = CreateFrame("Frame")
@@ -135,8 +178,12 @@ ev:SetScript("OnEvent", function(_, e)
   checking()
   if e == "PLAYER_ENTERING_WORLD" then
     C_Timer.After(0, checking)
-    C_Timer.After(8, ns.guard("screens", auto))
+    C_Timer.After(9, ns.autoSize)
   elseif e == "DISPLAY_SIZE_CHANGED" then
-    C_Timer.After(1.5, ns.guard("screens", auto))
+    C_Timer.After(1.5, ns.autoSize)
   end
+end)
+ns.hear("set", function(key, v)
+  if key ~= "comfort" then return end
+  if v then ns.autoSize() ns.emit("comfort") else ns.unsize() end
 end)

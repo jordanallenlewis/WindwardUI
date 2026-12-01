@@ -1,33 +1,5 @@
--- What is going on, and whether any of it needs the fighting part of the interface. Pure rules first; they are tested
--- outside the game. Where the game keeps something a secret, it counts as needed.
+-- Facts: what is going on, asked of the game. Where the game keeps something a secret, it counts as needed.
 local _, ns = ...
-
-local STEADY, AFTER, HEALTH = 4, 4, 6 -- seconds: in the resting area, since something happened, since health or power changed
-ns.LEARN = 6 -- below this level the buttons stay: they are still being learned
-
--- f: what is going on now; mem: kept between calls. Returns whether all is calm.
-function ns.calm(f, mem, now)
-  if mem.first == nil then mem.first = now end
-  if not f.resting then mem.restAt = nil elseif not mem.restAt then mem.restAt = now end
-  if f.combat or f.hostile or f.busy or f.held then mem.busyAt = now end
-  if not f.resting or f.combat then return false end
-  if mem.busyAt and now - mem.busyAt < AFTER then return false end
-  -- logged in where it is calm: calm from the start
-  return now - mem.restAt >= STEADY or mem.restAt == mem.first
-end
--- the groups (Catalog.lua) that are out of sight
-function ns.resting(f, mem, now)
-  if not ns.calm(f, mem, now) then return {} end
-  local moved = f.healthAt and now - f.healthAt < HEALTH or false
-  return {
-    buffs = not f.expiring, debuffs = not f.debuff, bars = true, meters = true,
-    units = not moved,
-    target = not f.target,
-    buttons = (f.level or 99) >= ns.LEARN and not (f.soft and not f.prompt),
-  }
-end
-
-if not CreateFrame then return end
 
 local secret = issecretvalue or function() return false end
 local function ask(fn, ...)
@@ -85,22 +57,43 @@ local function auras()
   end)
   return not ok or debuff, expiring
 end
+-- Campfires: the minute of sitting at one (a player's, and those that stand in the world), one near by, and what it gives
+local WARM, NEAR, BENEFIT = { 1229739, 1289723 }, 1283391, 1229741
+local function aura(id)
+  local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+  if not get then return end
+  local ok, a = pcall(get, id)
+  if not ok or type(a) ~= "table" then return end
+  local e = a.expirationTime
+  if secret(e) or type(e) ~= "number" or e == 0 then return true end
+  return e
+end
+function ns.campFacts()
+  local f = { combat = InCombatLockdown(), dead = ask(UnitIsDeadOrGhost, "player") }
+  if f.combat then return f end
+  f.warm = aura(WARM[1]) or aura(WARM[2])
+  f.near = aura(NEAR) and true or false
+  f.moving = ask(IsPlayerMoving) or false
+  f.benefit = aura(BENEFIT)
+  return f
+end
 function ns.facts()
   local pad = ns.livePad()
-  local f = { pad = pad, resting = ask(IsResting), combat = InCombatLockdown() or ask(UnitAffectingCombat, "player") or ask(UnitAffectingCombat, "pet") }
+  local f = { pad = pad, resting = ask(IsResting) or ns.campFacts().warm and true or false, combat = InCombatLockdown() or ask(UnitAffectingCombat, "player") or ask(UnitAffectingCombat, "pet") }
   if not f.resting then return f end
   f.level = UnitLevel and UnitLevel("player") or 99
   f.target = ask(UnitExists, "target")
   f.hostile = f.target and ask(UnitCanAttack, "player", "target") and not ask(UnitIsDead, "target")
     or ask(UnitExists, "softenemy") and ask(UnitCanAttack, "player", "softenemy") and not ask(UnitIsDead, "softenemy")
   f.soft = ask(UnitExists, "softinteract") or ask(UnitIsGameObject, "softinteract")
-  f.prompt = ns.promptOn and ns.promptOn() or false
+  f.prompt = ns.ask("promptOn") or false
   f.held = pad and (ns.modifier() or ns.padDown("PADLTRIGGER") or ns.padDown("PADRTRIGGER") or ns.padDown("PADLSHOULDER") or ns.padDown("PADRSHOULDER"))
   f.busy = GetTime() - touchedAt < 0.5 or ask(GetCursorInfo) or ask(SpellIsTargeting) or ask(UnitInVehicle, "player") or ask(HasOverrideActionBar)
     or ask(HasVehicleActionBar) or ask(HasExtraActionBar) or ask(UnitIsDeadOrGhost, "player") or shown("EditModeManagerFrame")
     or EllesmereUI and EllesmereUI._unlockActive or shown("PlayerSpellsFrame") or shown("SpellBookFrame") or shown("MacroFrame")
-    or shown("QuickKeybindFrame") or not pad and ns.windowsOpen and ns.windowsOpen() or false
+    or shown("QuickKeybindFrame") or not pad and ns.ask("windowsOpen") or false
   f.healthAt = healthAt
   f.debuff, f.expiring = auras()
+  f.expiring = f.expiring or ns.ask("campBlessed") or false
   return f
 end

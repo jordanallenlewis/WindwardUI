@@ -24,7 +24,7 @@ cat.UNITS = { "^EllesmereUIUnitFrames_Player$", "^EllesmereUIUnitFrames_Target$"
 cat.EDGE = { "ObjectiveTrackerFrame", "MicroMenuContainer" }
 
 -- what else is on the screen all the time: steps aside for windows
-cat.ALSO = { "WindwardUIFocus", "ObjectiveTrackerFrame", "EllesmereUIQTBackground", "ForeverTrackerCompanion", "ShortestPathForeverCompass",
+cat.ALSO = { "WindwardUIFocus", "WindwardUIRested", "ObjectiveTrackerFrame", "EllesmereUIQTBackground", "ForeverTrackerCompanion", "ShortestPathForeverCompass",
   "EllesmereEAB_XPBar", "EllesmereEAB_RepBar", "BetterForeverXPBar", "EllesmereUIUnitFrames_Player", "EllesmereUIUnitFrames_Target",
   "EllesmereUIUnitFrames_Pet", "MinimapCluster", "PlayerFrame", "TargetFrame", "PetFrame", "MainActionBar", "MainMenuBar", "MultiBarBottomLeft",
   "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "StanceBar", "MicroMenuContainer", "BagsBar", "MainStatusTrackingBarContainer",
@@ -62,6 +62,9 @@ cat.REST = {
 }
 -- EllesmereUI reads back how visible these are and keeps it: all or nothing, never in between
 cat.SNAP = { "^ERB_", "^ECME_", "^EllesmereUIResourceBarsFrame$" }
+-- goes out of sight where the screen is small for the distance (Comfort.lua): from this thinness on
+cat.THIN = { rep = 2, dm1 = 2, dm2 = 2, compass = 2, durability = 2, queue = 3 }
+cat.THIN_FRAMES = { { 2, "EllesmereEAB_RepBar" }, { 3, "MicroMenuContainer" }, { 3, "BagsBar" }, { 3, "EllesmereEAB_MicroBar" }, { 3, "EllesmereEAB_BagBar" } }
 -- may go out of sight for something more important, where there is no room for both
 cat.YIELD = { dm1 = true, dm2 = true, durability = true, speech = true, compass = true }
 

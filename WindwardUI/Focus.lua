@@ -20,14 +20,17 @@ end
 local title, lines = line(18, 1, 0.82, 0), {}
 -- sizes are shares of the screen
 local function fitLine(fs, w, u)
-  local size = math.max(9, fs.size * u)
+  local size = math.max(9, fs.size * u, math.min(fs.size * u * ns.UPTO, ns.readSize()))
   if fs.at ~= size then
     fs.at = size
     fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
   end
   fs:SetWidth(w)
 end
-local function width() return math.min(270 * ns.unit(), UIParent:GetWidth() * 0.2) end
+local function width()
+  local big = math.max(1, math.min(ns.UPTO, ns.readSize() / (16 * ns.unit())))
+  return math.min(270 * ns.unit() * big, UIParent:GetWidth() * 0.24)
+end
 -- the room it needs: a title and a few lines, or as many as there are
 local tall = 0
 function ns.focusSize()
@@ -185,3 +188,6 @@ ev:SetScript("OnEvent", function(_, e)
   end
 end)
 C_Timer.NewTicker(0.05, ns.guard("quest display", hideLists))
+ns.answer("focusSize", ns.focusSize)
+ns.hear("arranged", ns.placeFocus)
+ns.answer("trackerInUse", ns.trackerInUse)

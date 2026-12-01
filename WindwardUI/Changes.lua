@@ -1,6 +1,19 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.0.0", "December 1, 2026", {
+    "Sizes for your eyes: with Autopilot, how large the interface and its text are follows how large the screen is and how far away people sit from it. Monitors, laptops, TVs, tablets, handhelds, phones.",
+    "iPhone and iPhone Duo (closed and open) over Moonlight: recognized by their resolution. Nothing goes under the camera or into the round corners, what can be missed steps aside, and text that is read grows the most.",
+    "Screens page: what WindwardUI takes your screen for, how large its letters are, and a button to change it.",
+    "Rested experience, in percent, at the XP bar, and whether more is coming in. Part of Autopilot.",
+    "Campfires: soft firelight and a few embers while the fire works, a countdown until you get the camp's gifts, and a clear moment when you do. The chat grows and stays lit for as long as you sit, and whoever is near can be waved at or greeted with one press. Part of Autopilot.",
+    "A new look: clear glass in a light wind. The world shows through, with light along the rim and a little green. The leaf has a pane you can see through, too.",
+    "What appears in the world while you play (the button to press, the card at a fire, rested experience) looks like the game itself: its edges, its letters, its buttons. Nothing pulsates.",
+    "The minimap's frame and buttons show while the mouse is on it (with OpenMap Minimap). With Autopilot, or on the Layout page. Without it, the map keeps clear of the quest list.",
+    "Fixed: the first press on Set everything up could be refused its reload by the game.",
+    "Built in layers inside: what is known, what is decided and what touches the screen are apart, and the tests keep them apart.",
+    "/windward fire shows the campfire anywhere.",
+  } },
   { "2.0.0", "December 1, 2026", {
     "Built anew inside: one list of everything on the screen, one place that decides what is visible, one that decides where it is, and one that checks the result.",
     "Rest: in an inn or a city, buffs and what is for a fight fade away while nothing is going on. A target to fight, a spell, a held trigger, the mouse, or losing health brings it all back at once. Part of Autopilot.",
