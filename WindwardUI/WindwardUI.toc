@@ -3,6 +3,7 @@
 ## Notes: A clean interface that arranges itself for any screen, aspect ratio and device, around your other addons. /windward
 ## Author: jordanallenlewis
 ## Version: 1.0.0
+## X-Curse-Project-ID: 1845112
 ## X-License: MIT
 ## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever
 ## SavedVariables: WindwardUIDB
