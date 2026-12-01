@@ -3,43 +3,73 @@
 -- and comes back with the keyboard interface, or while the HUD is being inspected with the controller.
 local _, ns = ...
 local plog, livePad = ns.plog, ns.livePad
-local WIDTH = 270
-
 local panel = CreateFrame("Frame", "WindwardUIFocus", UIParent)
-panel:SetSize(WIDTH, 10)
 panel:SetFrameStrata("LOW")
 panel:SetClampedToScreen(true)
 panel:Hide()
 local function line(size, r, g, b)
   local fs = panel:CreateFontString(nil, "OVERLAY")
-  fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+  fs.size = size
   fs:SetTextColor(r, g, b)
   fs:SetShadowColor(0, 0, 0, 1)
   fs:SetShadowOffset(1, -1)
-  fs:SetWidth(WIDTH)
   fs:SetJustifyH("RIGHT")
   fs:SetWordWrap(true)
   return fs
 end
 local title, lines = line(18, 1, 0.82, 0), {}
+-- sizes are shares of the screen
+local function fitLine(fs, w, u)
+  local size = math.max(9, fs.size * u)
+  if fs.at ~= size then
+    fs.at = size
+    fs:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+  end
+  fs:SetWidth(w)
+end
+local function width() return math.min(270 * ns.unit(), UIParent:GetWidth() * 0.2) end
+-- the room it needs: a title and a few lines, or as many as there are
+local tall = 0
+function ns.focusSize()
+  return width(), math.max(170 * ns.unit(), tall)
+end
 
 local function anchor()
   panel:ClearAllPoints()
-  local mm = _G.OpenMapMinimapFrame
-  if mm and mm:IsShown() and mm:GetRight() then
-    panel:SetPoint("TOPRIGHT", mm, "BOTTOMRIGHT", 0, -18)
+  local r = ns.on("layout") and ns.questAt
+  if r then -- worked out with everything else
+    panel:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", r[1] + r[3], r[2] + r[4])
+    return
+  end
+  -- not arranged: at the minimap, on the side that has room
+  local mm, H, gap = nil, UIParent:GetHeight(), 18 * ns.unit()
+  for _, n in ipairs({ "OpenMapMinimapFrame", "MinimapCluster", "Minimap" }) do
+    local f = _G[n]
+    if not mm and f and f:IsVisible() and f:GetRight() then mm = f end
+  end
+  if not mm then
+    panel:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -ns.margin(), -H * 0.28)
+    return
+  end
+  local k = mm:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local right = mm:GetRight() * k > UIParent:GetWidth() / 2
+  local side = right and "RIGHT" or "LEFT"
+  if mm:GetBottom() * k > H / 3 then
+    panel:SetPoint("TOP" .. side, mm, "BOTTOM" .. side, 0, -gap)
   else
-    panel:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -UIParent:GetHeight() * 0.28)
+    panel:SetPoint("BOTTOM" .. side, mm, "TOP" .. side, 0, gap)
   end
 end
+function ns.placeFocus() if panel:IsShown() then anchor() end end
 
 local function put(n, text, done, above)
   local fs = lines[n] or line(16, 1, 1, 1)
   lines[n] = fs
+  fitLine(fs, width(), ns.unit())
   fs:SetText(text)
   if done then fs:SetTextColor(0.55, 0.85, 0.45) else fs:SetTextColor(0.95, 0.95, 0.95) end
   fs:ClearAllPoints()
-  fs:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -5)
+  fs:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -5 * ns.unit())
   fs:Show()
   return fs
 end
@@ -68,6 +98,7 @@ local function draw()
   anchor()
   title:ClearAllPoints()
   title:SetPoint("TOPRIGHT", panel, "TOPRIGHT")
+  fitLine(title, width(), ns.unit())
   local lvl = C_QuestLog.GetQuestDifficultyLevel and C_QuestLog.GetQuestDifficultyLevel(id)
   local name = C_QuestLog.GetTitleForQuestID(id) or ""
   title:SetText(lvl and lvl > 0 and ("[%d] %s"):format(lvl, name) or name)
@@ -90,6 +121,10 @@ local function draw()
       if text and text ~= "" then put(1, text, false, above) end
     end
   end
+  local h = title:GetStringHeight()
+  for _, fs in ipairs(lines) do if fs:IsShown() then h = h + fs:GetStringHeight() + 5 * ns.unit() end end
+  tall = math.ceil(h)
+  panel:SetSize(width(), math.max(1, h))
   panel:Show()
 end
 local drawing = ns.guard("quest display", draw)

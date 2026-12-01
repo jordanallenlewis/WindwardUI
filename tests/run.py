@@ -106,6 +106,7 @@ OLD = {
     "1.1.0": '{ schema = 2, opt = { xptop = true, el_buffs = false }, screens = { ["3840x2160"] = { margin = 30, scale = 0.64 } } }',
     "1.2.0": '{ schema = 2, opt = { windows = true, padbags = true, route = true }, starter = { state = "on", left = { Questie = true }, done = {}, was = {}, opt = {}, addons = {}, cvars = {} } }',
     "1.3.0": '{ schema = 2, opt = { prompt = true, room = false }, starter = { state = "on", left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 2 } }',
+    "1.3.1": '{ schema = 2, opt = { el_arrow = false }, want = { arrow = { 1, 2, 0, 90 } } }',
 }
 ODD = {
     "from the future": "{ schema = 99, opt = { layout = true }, something = { 1 }, screens = {} }",
@@ -259,28 +260,30 @@ L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Place
 T = L0.table_from
 SIZE = dict(xp=[851, 15], rep=[851, 15], chat=[495, 217], dm1=[300, 200], dm2=[300, 200], tip=[280, 165], buffs=[439, 129], debuffs=[295, 76],
             queue=[45, 45], durability=[58, 75], boss=[232, 420], tot=[120, 49], focus=[232, 100], speech=[570, 155], group=[321, 299],
-            rolls=[300, 345], errors=[512, 60])
-PLACED = ["dm1", "dm2", "tip", "buffs", "debuffs", "queue", "durability", "boss", "tot", "focus", "speech", "group", "rolls", "errors"]
+            rolls=[300, 345], errors=[512, 60], arrow=[120, 110])
+PLACED = ["dm1", "dm2", "tip", "buffs", "debuffs", "queue", "durability", "boss", "tot", "focus", "speech", "group", "rolls", "errors", "arrow"]
 COMES_AND_GOES = {"party", "alerts", "speech", "tip"}  # may cover what is under them when there is no room
 
 
-def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None):
+def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=None, k=1):
     C = W / 2
-    s = {k: T(v) for k, v in SIZE.items() if have is None or k in have}
-    s["mm"], s["mmMove"], s["mmInset"] = T([W - 270, H - 330, 250, 310]), True, 27
+    s = {n: T(v) for n, v in SIZE.items() if have is None or n in have}
+    s["mm"], s["mmMove"], s["mmInset"] = T([W - 270 * k, H - 330 * k, 250 * k, 310 * k]), True, 27 * k
     s["auraMiddle"] = middle or None
-    s["cluster"] = T([C - 113, 266, 226, 225])
-    s["units"] = T({"target": T([C + 139, 350, 278, 120]), "player": T([C - 417, 350, 278, 120])})
+    s["cluster"] = T([C - 113 * k, 266 * k, 226 * k, 225 * k])
+    s["units"] = T({"target": T([C + 139 * k, 350 * k, 278 * k, 120 * k]), "player": T([C - 417 * k, 350 * k, 278 * k, 120 * k])})
     s["dmShown"] = s["groupShown"] = True
     s["obs"] = T([T(list(o)) for o in obs])
     if pad:
-        s["ring"] = T(dict(w=656, h=202, low=-47, high=123, half=174))
-        s["quest"], s["questUnder"] = T([W - 290, H - 510, 270, 170]), True
+        s["ring"] = T(dict(w=656 * k, h=202 * k, low=-47 * k, high=123 * k, half=174 * k))
+        s["quest"], s["questUnder"] = T([270 * k, 170 * k]), True
     else:
         s.pop("rolls", None)
         s["quest"] = T([W - 316, 425, 260, 400])
+    if shown:
+        s["shown"] = T(shown)
     o = NS0.solve(W, H, M, T(s), keep, want)
-    return {k: [v[i] for i in (1, 2, 3, 4)] for k, v in o.items() if not isinstance(v, (int, float))}
+    return {k: [v[i] for i in (1, 2, 3, 4)] for k, v in o.items() if not isinstance(v, (int, float)) and k != "bars"}
 
 
 def sound(name, W, H, M, r, strict):
@@ -300,6 +303,8 @@ def sound(name, W, H, M, r, strict):
             A, B = r[a], r[b]
             ox = min(A[0] + A[2], B[0] + B[2]) - max(A[0], B[0])
             oy = min(A[1] + A[3], B[1] + B[3]) - max(A[1], B[1])
+            if {a, b} <= {"arrow", "buffs", "debuffs"}:  # it hangs under the icons there are, over room that is not in use
+                continue
             spare = A[3] / 3 + 1 if a == "buffs" else 1  # the last third of the buff bar does not count
             check(ox <= 1 or oy <= spare, f"{name}: {a} on {b}")
 
@@ -319,6 +324,32 @@ def solver():
                 check(solved(W, 1200, 20, pad, middle) == r, name + ": not the same twice")
                 kept = solved(W, 1200, 20, pad, middle, keep=T({k: T(v) for k, v in r.items()}))
                 check(kept == r, name + ": a kept layout moved")
+    # the arrow hangs right under the icons there are; the buffs are where they are without it
+    for shape, W in SCREENS.items():
+        base = solved(W, 1200, 20, True, True, have=set(SIZE) - {"arrow"})
+        for buffs, debuffs, top in ((0, 0, 0), (35, 0, 41), (86, 0, 92), (35, 32, None), (86, 76, None)):
+            r = solved(W, 1200, 20, True, True, shown={"buffs": buffs, "debuffs": debuffs})
+            check(r["buffs"] == base["buffs"], f"{shape}: the arrow moves the buffs")
+            x, y, w, h = r["arrow"]
+            edge = r["buffs"][1] + r["buffs"][3]
+            top = None if top is None else edge - top
+            check(abs(x + w / 2 - W / 2) < 1, f"{shape}: arrow not in the middle")
+            if top is None:
+                top = r["debuffs"][1] + r["debuffs"][3] - debuffs - 6
+            check(abs(y + h - top) < 1, f"{shape}: arrow at {y + h}, not {top}, with {buffs} and {debuffs}")
+    check(abs(NS0.rowsHeight(129, 3, 11, 12, 4) - 35) < 1e-6 and abs(NS0.rowsHeight(129, 3, 11, 12, 12) - 82) < 1e-6
+          and abs(NS0.rowsHeight(129, 3, 11, 12, 90) - 129) < 1e-6 and NS0.rowsHeight(129, 3, 11, 12, 0) == 0, "rows of icons")
+    # the same screen with another interface size is the same picture
+    for k in (0.5, 0.64, 1.3):
+        big = {n: [v * k for v in z] for n, z in SIZE.items()}
+        a = solved(2133, 1200, 20, True, True, shown={"buffs": 35, "debuffs": 0})
+        held = dict(SIZE)
+        SIZE.update(big)
+        b = solved(2133 * k, 1200 * k, 20 * k, True, True, shown={"buffs": 35 * k, "debuffs": 0}, k=k)
+        SIZE.update(held)
+        for n in a:
+            if n != "alerts":
+                check(all(abs(p * k - q) < 1.5 for p, q in zip(a[n], b[n])), f"interface size {k}: {n} {a[n]} {[round(v / k) for v in b[n]]}")
     # whatever is on the screen, every element ends up on it
     rnd = random.Random(2)
     for n in range(1500):

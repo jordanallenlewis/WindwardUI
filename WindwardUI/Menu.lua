@@ -164,7 +164,7 @@ end
 local SHORT = {
   xp = "XP", rep = "Rep", ring = "Abilities", chat = "Chat", dm1 = "Meter", dm2 = "Meter", buffs = "Buffs", debuffs = "Debuffs",
   boss = "Boss", group = "Raid", party = "Party", tip = "Tooltip", errors = "Errors", rolls = "Loot", speech = "Speech", focus = "Focus",
-  tot = "ToT", queue = "Queue", mm = "Map",
+  tot = "ToT", queue = "Queue", mm = "Map", arrow = "Arrow", compass = "Compass", quest = "Quests",
 }
 local preview
 local function drawPreview()
@@ -201,7 +201,7 @@ local function drawPreview()
   end
   for _, o in ipairs(obs) do box(o[1], o[2], o[3], o[4], C.dim) end
   if s.mm and not out.mm then box(s.mm[1], s.mm[2], s.mm[3], s.mm[4], C.dim, "Map") end
-  if s.quest then box(s.quest[1], s.quest[2], s.quest[3], s.quest[4], C.dim, "Quests") end
+  if s.quest and not out.quest then box(s.quest[1], s.quest[2], s.quest[3], s.quest[4], C.dim, "Quests") end
   if s.chatAt then box(s.chatAt[1], s.chatAt[2], s.chatAt[3], s.chatAt[4], C.dim, "Chat") end
   if s.cluster then box(s.cluster[1], s.cluster[2] + out.clusterDy, s.cluster[3], s.cluster[4], C.deep) end
   for key, u in pairs(s.units) do box(u[1], u[2] + out.unitDy, u[3], u[4], C.gold, key == "target" and "Target" or "Player") end
@@ -213,6 +213,12 @@ local function drawPreview()
       local x, y, w, h = r[1], r[2], r[3], r[4]
       if key == "ring" and s.ring then x, y, w, h = sw / 2 - s.ring.half, y + s.ring.low, s.ring.half * 2, s.ring.high - s.ring.low end
       if key == "buffs" and s.auraMiddle then y, h = y + h / 3, h * 2 / 3 end
+      for _, b in ipairs(out.bars or {}) do -- as many rows as there are
+        if b[6] == key then
+          y, h = b[2] - b[5], b[5]
+          skip = skip or h < 1
+        end
+      end
       if not skip then box(x, y, w, h, C.leaf, SHORT[key]) end
     end
   end
@@ -535,7 +541,7 @@ local ELEMENTS = {
   { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "boss", "Boss frames" }, { "tot", "Target of target" }, { "focus", "Focus frame" },
   { "group", "Raid frames" }, { "party", "Party frames" }, { "dm1", "Damage meter 1" }, { "dm2", "Damage meter 2" }, { "tip", "Tooltip" },
   { "mm", "Minimap" }, { "errors", "Error text" }, { "alerts", "Alerts" }, { "chat", "Chat" }, { "speech", "Spoken panel" }, { "queue", "Queue status" },
-  { "durability", "Durability" }, { "ring", "Ability ring" }, { "rolls", "Loot rolls" },
+  { "arrow", "Shortest Path arrow" }, { "compass", "Shortest Path compass" }, { "durability", "Durability" }, { "ring", "Ability ring" }, { "rolls", "Loot rolls" },
 }
 local function pageElements()
   local p = newPage("Elements", "elements", "Switch one off to place it yourself. The rest is arranged around it.")

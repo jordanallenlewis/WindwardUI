@@ -12,7 +12,7 @@ local _, ns = ...
 local ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+_"
 local OPTION = { L = "layout", X = "xptop" }
 local ELEMENT = { a = "buffs", b = "debuffs", c = "queue", d = "durability", e = "dm1", f = "dm2", g = "boss", h = "tot", i = "party",
-  j = "group", k = "rolls", l = "focus", m = "errors", n = "tip", o = "speech" }
+  j = "group", k = "rolls", l = "focus", m = "errors", n = "tip", o = "speech", p = "arrow", q = "compass" }
 ns.PLACEABLE = {}
 for _, k in pairs(ELEMENT) do ns.PLACEABLE[k] = true end
 

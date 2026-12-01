@@ -1,6 +1,12 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "1.3.1", "December 1, 2026", {
+    "Shortest Path's arrow and compass go right under your buffs and debuffs, and follow as rows come and go. They no longer push the buffs down.",
+    "Every distance is a share of the screen or measured from what is there, at any resolution and interface size.",
+    "The layout follows when something changes size or place, without a reload.",
+    "Press Arrange now once to use the new layout.",
+  } },
   { "1.3.0", "December 1, 2026", {
     "Open windows no longer sit on top of the interface: what one would cover steps out of sight until it closes, and item tooltips go beside the windows.",
     "With a controller: the button to press, large, over whoever or whatever it is for, when you are near enough. Hold LB + RB to see what those buttons do.",

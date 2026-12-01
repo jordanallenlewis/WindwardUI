@@ -110,7 +110,26 @@ local function plateOf(unit)
   local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, unit)
   if ok and p and not p:IsForbidden() and p:IsVisible() then return p end
 end
-local shownFor
+-- over the name; under or beside it where that is taken
+local SIDES = { { "BOTTOM", "TOP", 0, 1 }, { "TOP", "BOTTOM", 0, -1 }, { "LEFT", "RIGHT", 1, 0 }, { "RIGHT", "LEFT", -1, 0 } }
+local function sideOf(p)
+  local secret = issecretvalue or function() return false end
+  local ok, best = pcall(function()
+    local l, b, w, h = p:GetRect()
+    if secret(l) or secret(b) or secret(w) or secret(h) or not l then return end
+    local k = p:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    l, b, w, h = l * k, b * k, w * k, h * k
+    local s = pill:GetScale()
+    local pw, ph, gap = pill:GetWidth() * s, pill:GetHeight() * s, 10 * ns.unit()
+    for i, a in ipairs(SIDES) do
+      local x = a[3] == 0 and l + w / 2 - pw / 2 or a[3] > 0 and l + w + gap or l - gap - pw
+      local y = a[4] == 0 and b + h / 2 - ph / 2 or a[4] > 0 and b + h + gap or b - gap - ph
+      if x >= 0 and y >= 0 and x + pw <= UIParent:GetWidth() and y + ph <= UIParent:GetHeight() and not ns.covers({ x, y, x + pw, y + ph }) then return i end
+    end
+  end)
+  return ok and best or 1
+end
+local shownFor, shownSide
 local function draw()
   local on = livePad() and ns.on("prompt")
   plates(on)
@@ -124,13 +143,17 @@ local function draw()
     return
   end
   local p = plateOf(unit)
-  if shownFor ~= (p or pill) or not pill:IsShown() then
-    shownFor = p or pill
+  local u = ns.unit()
+  if math.abs(pill:GetScale() - u) > 0.001 then pill:SetScale(u) end
+  local side = p and sideOf(p)
+  if shownFor ~= (p or pill) or shownSide ~= side or not pill:IsShown() then
+    shownFor, shownSide = p or pill, side
     pill:ClearAllPoints()
     if p then
-      pill:SetPoint("BOTTOM", p, "TOP", 0, 10)
+      local a = SIDES[side]
+      pill:SetPoint(a[1], p, a[2], a[3] * 10, a[4] * 10)
     else
-      pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12)
+      pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12 / u)
     end
   end
   if word:GetText() ~= what then
@@ -178,14 +201,27 @@ local function build()
   local cw = 36 + 8 + W + 22
   for _, k in ipairs(KEYS) do k.t:SetPoint("TOPLEFT", keys, "TOPLEFT", 5 + k.x * cw, k.y + 9) end
   keys:SetSize(14 + cw * 2, 4 * 40 + 16)
-  keys:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 270)
   keys:Hide()
 end
+-- over the ability ring, or the free place nearest to that
+local function putKeys()
+  local u, W, H = ns.unit(), UIParent:GetWidth(), UIParent:GetHeight()
+  local w, h = keys:GetWidth() * u, keys:GetHeight() * u
+  local x, y = W / 2 - w / 2, (ns.ringAt and ns.ringAt[4] or H * 0.14) + H * 0.02
+  local fx, fy = ns.spot(x, y, w, h)
+  if fx then x, y = fx, fy end
+  keys:SetScale(u)
+  keys:ClearAllPoints()
+  keys:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / u, y / u)
+end
 C_Timer.NewTicker(0.05, ns.guard("prompt", function()
-  local on = livePad() and ns.on("prompt") and not InCombatLockdown() and modified() or false
+  local on = livePad() and ns.on("prompt") and not InCombatLockdown() and modified() and true or false
   if not keys then
     if not on then return end
     build()
   end
-  if keys:IsShown() ~= on then keys:SetShown(on) end
+  if keys:IsShown() ~= on then
+    if on then putKeys() end
+    keys:SetShown(on)
+  end
 end))

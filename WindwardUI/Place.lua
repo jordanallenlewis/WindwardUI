@@ -4,17 +4,36 @@
 -- are put in the nearest free place around them. Saved positions of other addons and of Edit Mode are never written.
 local _, ns = ...
 local plog, livePad = ns.plog, ns.livePad
-local GAP = 10
+-- Distances are shares of the screen's height: 1 is a 1200th of it, whatever the resolution and the interface size.
+function ns.unit(H) return (H or UIParent:GetHeight()) / 1200 end
 -- Goes up whenever solve() would put the same interface somewhere else than before (tests/layouts.json shows it).
-ns.ENGINE = 1
+ns.ENGINE = 2
 
 -- s: sizes {w,h} of the elements that exist; obs = rectangles to keep clear of; ring = {w,h,low,high,half}: visible
 -- part of the controller's ability ring relative to the frame's bottom and center; cluster and units = rectangles at
 -- their base position. Returns rectangles plus the vertical shifts of the cluster and of the unit frames.
 -- keep: places from an older engine's layout (see ENGINE); each is used again as long as nothing is in the way.
 -- want: places made by hand or from a layout code (Share.lua); the free place nearest to each is used.
+-- where what hangs under bars begins: below what is shown of each bar above it
+-- bars: { left, top, width, all of its height, shown height }
+function ns.under(bars, x, w, from, gap)
+  local y = from
+  for _, b in ipairs(bars) do
+    if b[5] > 0 and x < b[1] + b[3] and x + w > b[1] then y = math.min(y, b[2] - b[5] - gap) end
+  end
+  return y
+end
+-- how much of a bar's height n icons take
+function ns.rowsHeight(h, rows, perRow, gap, n)
+  if n <= 0 then return 0 end
+  local used = math.min(rows, math.ceil(n / perRow))
+  return used * (h - (rows - 1) * gap) / rows + (used - 1) * gap
+end
+
 function ns.solve(W, H, M, s, keep, want)
   local out, occ, C = {}, {}, W / 2
+  local U = ns.unit(H)
+  local GAP = 10 * U
   local function reserve(x, y, w, h) occ[#occ + 1] = { x, y, x + w, y + h } end
   local function free(x, y, w, h)
     for i = 1, #occ do
@@ -36,7 +55,8 @@ function ns.solve(W, H, M, s, keep, want)
     end
     px = math.max(M, math.min(px, W - M - w))
     py = math.max(M, math.min(py, H - M - h))
-    local kept = not hand and keep and keep[k]
+    -- the column of status effects is another one with the way to go under it
+    local kept = not hand and keep and not ((s.arrow or s.compass) and (k == "buffs" or k == "debuffs" or k == "errors")) and keep[k]
     if kept and transient == "thin" then kept = { kept[1], kept[2] + kept[4] - h, kept[3], h } end
     if kept and math.abs(kept[3] - w) < 2 and math.abs(kept[4] - h) < 2 and kept[1] >= -1 and kept[2] >= -1
       and kept[1] + w <= W + 1 and kept[2] + h <= H + 1 and free(kept[1], kept[2], w, h) then
@@ -105,17 +125,18 @@ function ns.solve(W, H, M, s, keep, want)
     reserve(C - s.ring.half, y + s.ring.low, s.ring.half * 2, s.ring.high - s.ring.low)
     ringL, ringTop = C - s.ring.half, y + s.ring.high
   end
-  -- bottom left: chat (input line 43 below it, tabs 30 above it)
+  -- bottom left: chat, with its tabs, buttons and line (pad: how far these reach past it, left, below, right, above)
+  local pad = s.chatPad or { 19 * U, 43 * U, 20 * U, 30 * U }
   local chatR, chatTop = M, M
   if s.chatAt then -- another addon holds the chat in place: work around it
-    reserve(s.chatAt[1] - 19, s.chatAt[2] - 46, s.chatAt[3] + 39, s.chatAt[4] + 76)
-    chatR, chatTop = s.chatAt[1] + s.chatAt[3] + 20, s.chatAt[2] + s.chatAt[4] + 30
+    reserve(s.chatAt[1] - pad[1], s.chatAt[2] - pad[2], s.chatAt[3] + pad[1] + pad[3], s.chatAt[4] + pad[2] + pad[4])
+    chatR, chatTop = s.chatAt[1] + s.chatAt[3] + pad[3], s.chatAt[2] + s.chatAt[4] + pad[4]
   elseif s.chat then
-    local x, y = M + 30, M + 43
-    local w = math.max(300, math.min(s.chat[1], ringL - GAP * 2 - x))
+    local x, y = M + pad[1], M + pad[2]
+    local w = math.max(H / 4, math.min(s.chat[1], ringL - GAP * 2 - x))
     out.chat = { x, y, w, s.chat[2] }
-    reserve(x - 19, y - 43, w + 39, s.chat[2] + 73)
-    chatR, chatTop = x + w + 20, y + s.chat[2] + 30
+    reserve(x - pad[1], y - pad[2], w + pad[1] + pad[3], s.chat[2] + pad[2] + pad[4])
+    chatR, chatTop = x + w + pad[3], y + s.chat[2] + pad[4]
   end
   local clusterDy = 0
   if s.cluster and ringTop then clusterDy = math.min(0, ringTop + GAP - s.cluster[2]) end
@@ -130,21 +151,26 @@ function ns.solve(W, H, M, s, keep, want)
   -- top right: the minimap in the corner (its header, out of sight until pointed at, may reach above the margin)
   local colL, mmTop = W - M, H - M
   if s.mm then
-    local m, inset, quest = s.mm, s.mmInset or 0, s.quest
+    local m, inset = s.mm, s.mmInset or 0
     if s.mmMove then
       local nx, ny = W - M - m[3], H - M + inset - m[4]
       if not free(nx, ny, m[3], m[4] - inset) then ny = math.min(ny, top - GAP + inset - m[4]) end
-      if s.questUnder and quest then s.quest = { quest[1], quest[2] + ny - m[2], quest[3], quest[4] } end
       m = { nx, ny, m[3], m[4] }
       out.mm = m
     end
     colL, mmTop = m[1], m[2] + m[4] - inset
     reserve(m[1], m[2], m[3], m[4])
   end
-  if s.quest then reserve(s.quest[1], s.quest[2], s.quest[3], s.quest[4]) end
+  local questL
+  if s.quest and s.questUnder then -- only its size counts: under the minimap, or the free place nearest to that
+    local m = out.mm or s.mm
+    questL = place("quest", (m and m[1] + m[3] or W - M) - s.quest[1], (m and m[2] or H - M) - GAP * 1.8 - s.quest[2], 2, 1)
+  elseif s.quest then
+    questL = s.quest[1] reserve(s.quest[1], s.quest[2], s.quest[3], s.quest[4]) end
   -- buffs and debuffs in the middle under the bars on the top edge where they can be centered, else beside the minimap
-  local side, ay, x, y = math.min(mmTop, top - 6, H - M), nil, nil, nil
-  ay = s.auraMiddle and top - 8 or side
+  local side, ay, x, y = math.min(mmTop, top - 6 * U, H - M), nil, nil, nil
+  ay = s.auraMiddle and top - 8 * U or side
+  local nav, bars = s.auraMiddle and (s.arrow or s.compass), {}
   for _, k in ipairs({ "buffs", "debuffs" }) do
     local z = s[k]
     if z then
@@ -152,7 +178,8 @@ function ns.solve(W, H, M, s, keep, want)
         -- the bar is made for more rows than are ever in use: two thirds of it count
         local h = k == "buffs" and z[2] * 2 / 3 or z[2]
         s[k] = { z[1], h }
-        x, y = place(k, C - z[1] / 2, ay - h, 4, 1, "thin")
+        x, y = place(k, C - z[1] / 2, ay - h, 4, 1, nav and "later" or "thin")
+        bars[#bars + 1] = { x, y + h, z[1], h, math.min(h, s.shown and s.shown[k] or h), k }
         s[k] = z
         out[k] = { x, math.max(M, y + h - z[2]), z[1], z[2] }
       else
@@ -160,6 +187,27 @@ function ns.solve(W, H, M, s, keep, want)
       end
       ay = y - GAP
     end
+  end
+  -- the way to go, right under the status effects there are now (follow() keeps it there); the room it can need when
+  -- all of them are there stays free
+  if s.arrow or s.compass then
+    local auras = #bars
+    for _, k in ipairs({ "arrow", "compass" }) do
+      local z = s[k]
+      if z then
+        local nx, hang = C - z[1] / 2, nav and not (want and want[k])
+        local ny = hang and ns.under(bars, nx, z[1], top - 8 * U, GAP * 0.6) or math.min(side, top - 8 * U)
+        x, y = place(k, nx, ny - z[2], 4, 1, hang and "later" or nil)
+        if hang then bars[#bars + 1] = { x, y + z[2], z[1], z[2], z[2], k } end
+      end
+    end
+    for i, b in ipairs(bars) do
+      local low = b[2] - b[4]
+      if i > auras then low = math.max(M, math.min(low, ay - b[4])) end
+      reserve(b[1] + b[3] * 0.06, low, b[3] * 0.88, b[2] - low)
+      ay = math.min(ay, low - GAP)
+    end
+    if nav then out.bars, out.barsFrom = bars, top - 8 * U end
   end
   x = colL - GAP
   local sy = s.auraMiddle and side or ay
@@ -174,23 +222,27 @@ function ns.solve(W, H, M, s, keep, want)
       dmTop = y + d[2] + GAP
     end
   end
-  if s.boss then place("boss", math.min(colL, W - M - 270) - GAP - s.boss[1], sy - 60 - s.boss[2], 1, 1) end
+  if s.boss then place("boss", math.min(colL, questL and questL > C and questL or colL) - GAP - s.boss[1], sy - H * 0.05 - s.boss[2], 1, 1) end
   local t = s.units and s.units.target
   if s.tot and t then place("tot", t[1] + t[3] + GAP, t[2] + unitDy + (t[4] - s.tot[2]) / 2, 1, 1) end
   -- left side: group, speech panel on top, loot rolls, focus, alerts above the chat
   local groupR = M
   if s.party then place("party", M, H * 0.8 - s.party[2], 3, 1, true) end
   if s.group then x = place("group", M, H * 0.8 - s.group[2], 3, 1); groupR = x + s.group[1] + GAP end
-  if s.rolls then place("rolls", s.groupShown and groupR or M, math.max(chatTop + 8, H * 0.376), 2, 1) end
-  if s.focus then place("focus", math.max(groupR, C - 400 - s.focus[1] / 2), H / 2 - s.focus[2] / 2, 1, 1) end
-  out.alerts = { M + 145, chatTop + 70, 10, 10 }
   if s.errors then
     s.errors[1] = math.min(s.errors[1], W * 0.27)
-    place("errors", C - s.errors[1] / 2, math.min(top - 203, ay) - s.errors[2], 50, 1)
+    place("errors", C - s.errors[1] / 2, math.min(top - H * 0.17, ay) - s.errors[2], 50, 1)
   end
+  if s.rolls then place("rolls", s.groupShown and groupR or M, math.max(chatTop + 8 * U, H * 0.376), 2, 1) end
+  if s.focus then -- over the player's own frame
+    local p = s.units and s.units.player
+    place("focus", math.max(groupR, (p and p[1] or C - H / 3) - s.focus[1] / 2), H / 2 - s.focus[2] / 2, 1, 1)
+  end
+  -- alerts grow from this point, to both sides: over the middle of the chat
+  out.alerts = { M + math.max(H * 0.121, (chatR - M) / 2), chatTop + H * 0.058, 10, 10 }
   -- panels that come and go, last
   if s.tip then place("tip", W - M - s.tip[1], M, 1, 2) end
-  if s.speech then place("speech", M, top - 8 - s.speech[2], 1, 1) end
+  if s.speech then place("speech", M, top - 8 * U - s.speech[2], 1, 1) end
   out.clusterDy, out.unitDy = clusterDy, unitDy
   return out
 end
@@ -208,12 +260,35 @@ local NAMES = {
   focus = { "EllesmereUIUnitFrames_Focus" }, speech = { "SpokenPlayerFrame" },
   group = { "EllesmereUIRaidFrameContainer" }, party = { "ERFPartyHeader" },
   rolls = { "GamepadGroupLootRollFrame" }, alerts = { "AlertFrame" }, errors = { "UIErrorsFrame" },
+  arrow = {}, compass = { "ShortestPathForeverCompass" },
 }
 ns.NAMES = NAMES
+-- Shortest Path Forever's arrow has no name: known by its parts. Where the player dragged it to, it stays.
+local arrowFrame, arrowAt = nil, -99
+function ns.arrowFrame()
+  if not arrowFrame and GetTime() - arrowAt > 3 and C_AddOns.IsAddOnLoaded("ShortestPathForever") then
+    arrowAt = GetTime()
+    for _, f in ipairs({ UIParent:GetChildren() }) do
+      if not f:IsForbidden() and not f:GetName() and f.Arrow and f.Icon and f.Progress and f.ArrivalTitle and f.MoverHint then
+        arrowFrame = f
+        break
+      end
+    end
+  end
+  return arrowFrame
+end
+local function wayFrame(k, any)
+  local d, f = _G.ShortestPathForeverDB, nil
+  if k == "arrow" then f = ns.arrowFrame() else f = _G.ShortestPathForeverCompass end
+  if not f or any then return f end
+  if type(d) == "table" and (type(d[k .. "X"]) == "number" or d[k] == false) then return end
+  if not f:IsMouseEnabled() then return f end -- it is being dragged otherwise
+end
 local PADONLY = { ring = true, rolls = true }
 local function frameOf(k, any)
   if not any and ns.on("el_" .. k) == false then return end -- left to the player
   if PADONLY[k] and not livePad() then return end
+  if k == "arrow" or k == "compass" then return wayFrame(k, any) end
   for _, n in ipairs(NAMES[k]) do
     local f = _G[n]
     if f and k == "party" then
@@ -300,7 +375,8 @@ local function ringShape(ring)
         local n = c:GetName()
         if n and (n:find("Anchor$") or n:find("EditMode") or n:find("Particles")) then walk(c, depth + 1) return end
         local x, y, cw, ch = rect(c)
-        if x and cw > 14 and ch > 14 and cw < 60 and ch < 60 then
+        local least, most = w * 0.021, w * 0.0915 -- the size of its icons
+        if x and cw > least and ch > least and cw < most and ch < most then
           low, high = math.min(low, y - b), math.max(high, y + ch - b)
           half = math.max(half, math.abs(x - (l + w / 2)), math.abs(x + cw - (l + w / 2)))
         end
@@ -311,7 +387,7 @@ local function ringShape(ring)
   walk(ring, 1)
   if half == 0 then low, high, half = 0, h, w / 2 end
   -- button hints hang a little under the class action
-  return { w = w, h = h, low = math.max(low, -60), high = math.min(high, h), half = math.min(half, w / 2) }
+  return { w = w, h = h, low = math.max(low, -h * 0.3), high = math.min(high, h), half = math.min(half, w / 2) }
 end
 
 local function match(n, list)
@@ -363,6 +439,10 @@ local function seen(f, depth)
     end
   end
 end
+ns.seen = function(f)
+  local ok, v = pcall(seen, f, 3)
+  return ok and v or false
+end
 local function obstacles(mine)
   local list, W, H = {}, UIParent:GetWidth(), UIParent:GetHeight()
   for _, f in ipairs({ UIParent:GetChildren() }) do
@@ -407,6 +487,93 @@ local function centreAuras()
   end
 end
 
+-- how far the arrow's picture and text reach from its middle: sideways, up, down. It only grows, so that the text's
+-- changes do not move everything else.
+local reach
+local function arrowExtent(f)
+  pcall(function()
+    local q = ratio(f)
+    local ix, iy = f.Icon:GetCenter()
+    local ax, ay = f.Arrow:GetCenter()
+    local r = math.max(f.Icon:GetWidth(), f.Icon:GetHeight()) / 2
+    if ix and ax then r = math.max(r, math.sqrt((ix - ax) ^ 2 + (iy - ay) ^ 2) + math.max(f.Arrow:GetWidth(), f.Arrow:GetHeight()) / 2) end
+    local side, down = r, r
+    for _, t in ipairs({ f.Distance, f.Progress, f.Lines, f.ArrivalTitle, f.ArrivalLines }) do
+      if iy and t:IsShown() and (t:GetText() or "") ~= "" and t:GetBottom() then
+        side = math.max(side, t:GetStringWidth() / 2)
+        down = math.max(down, iy - t:GetBottom())
+      end
+    end
+    local line = f.Distance:GetStringHeight()
+    if not line or line <= 0 then line = r / 2 end
+    down = math.max(down, r + line * 2.6) -- the distance and one more line, at least
+    local step = 10 * ns.unit()
+    local function up(v) return math.ceil(v * q / step) * step end
+    if not reach or math.abs(reach.q - q) > 0.001 then reach = { 0, 0, 0, q = q } end
+    reach[1], reach[2], reach[3] = math.max(reach[1], up(side)), math.max(reach[2], r * q), math.max(reach[3], up(down))
+  end)
+  return reach
+end
+
+-- How much of EllesmereUI's aura bar is in use. Where its icons are may not be read; how many there are may.
+local lastN = {}
+local function auraShown(k)
+  local bar = frameOf(k, true)
+  local z = bar and size(bar)
+  if not z or not bar:IsVisible() then return 0 end
+  if not (bar:GetName() or ""):find("^EllesmereUI") then return z[2] end -- the game's own: as large as what it holds
+  local n = 0
+  local ok = pcall(function()
+    while n < 60 and C_UnitAuras.GetAuraDataByIndex("player", n + 1, k == "buffs" and "HELPFUL" or "HARMFUL") do n = n + 1 end
+    if k == "buffs" and GetWeaponEnchantInfo then
+      local a, _, _, _, b = GetWeaponEnchantInfo()
+      n = n + (a and 1 or 0) + (b and 1 or 0)
+    end
+  end)
+  if ok then lastN[k] = n else n = lastN[k] or 99 end
+  local cfg
+  pcall(function()
+    local db = _G.EllesmereUIDB
+    cfg = db.profiles[db.activeProfile].addons.EllesmereUIUnitFrames.playerAuraBars[k == "buffs" and "defaultBuffs" or "defaultDebuffs"]
+  end)
+  cfg = type(cfg) == "table" and cfg or {}
+  -- growing upward or sideways: all of it
+  local dir = cfg.growDirection
+  if dir == "UP" or dir == "DOWN" or dir == "CENTER_VERTICAL" then return n > 0 and z[2] or 0 end
+  local per = math.max(1, tonumber(cfg.iconsPerRow) or k == "buffs" and 11 or 8)
+  local rows = math.max(1, tonumber(cfg.maxRows) or k == "buffs" and 3 or 2)
+  rows = math.min(rows, math.max(1, math.ceil((tonumber(cfg.maxTotal) or k == "buffs" and 32 or 16) / per)))
+  local gap = (tonumber(cfg.rowSpacing) or 12) * ratio(bar)
+  if gap * (rows - 1) >= z[2] * 0.8 then return z[2] end
+  return math.min(z[2], ns.rowsHeight(z[2], rows, per, gap, n))
+end
+
+-- how far the chat's tabs, buttons and line reach past it: left, below, right, above
+function ns.chatPad()
+  local f = _G.ChatFrame1
+  if not f then return end
+  local l, b, w, h = rect(f)
+  if not l then return end
+  local most, p = UIParent:GetHeight() * 0.1, { 0, 0, 0, 0 }
+  for _, n in ipairs({ "ChatFrame1Background", "ChatFrame1Tab", "ChatFrame1EditBox", "ChatFrameMenuButton", "ChatFrameChannelButton",
+    "QuickJoinToastButton", "ChatFrame1ButtonFrame" }) do
+    local o = _G[n]
+    if type(o) == "table" and o.GetRect then
+      pcall(function()
+        if not o:IsShown() and n ~= "ChatFrame1EditBox" then return end
+        local x, y, ow, oh = o:GetRect()
+        local k = o.GetEffectiveScale and ratio(o) or ratio(f)
+        x, y, ow, oh = x * k, y * k, ow * k, oh * k
+        if ow > w * 1.6 or oh > h * 1.6 then return end
+        local q = { l - x, b - y, x + ow - l - w, y + oh - b - h }
+        for i = 1, 4 do if q[i] > p[i] and q[i] < most then p[i] = q[i] end end
+      end)
+    end
+  end
+  return p
+end
+
+local obsBefore
 local function measure()
   -- the base places again: on another screen they are elsewhere
   for f, b in pairs(base) do
@@ -421,9 +588,13 @@ local function measure()
     local f = frameOf(k)
     if f then
       mine[f] = true
-      if k ~= "ring" and k ~= "alerts" and k ~= "mm" then s[k] = size(f) end
+      if k == "arrow" then
+        local e = arrowExtent(f)
+        s[k] = e and { e[1] * 2, e[2] + e[3] }
+      elseif k ~= "ring" and k ~= "alerts" and k ~= "mm" then s[k] = size(f) end
     end
   end
+  s.chatPad, s.shown = ns.chatPad(), { buffs = auraShown("buffs"), debuffs = auraShown("debuffs") }
   if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then s.chatAt = { rect(_G.ChatFrame1) } end
   local ring = frameOf("ring")
   if ring and ring:IsVisible() then s.ring = ringShape(ring) end
@@ -440,16 +611,14 @@ local function measure()
     s.mmMove = mm == frameOf("mm") and not lost[mm] or nil
     local ml, mb, mw, mh
     if s.mmMove and _G.Minimap and _G.Minimap:IsVisible() then ml, mb, mw, mh = rect(_G.Minimap) end
-    if ml then s.mmInset = math.max(0, math.min(50, s.mm[2] + s.mm[4] - mb - mh)) end
+    if ml then s.mmInset = math.max(0, math.min(s.mm[4] * 0.17, s.mm[2] + s.mm[4] - mb - mh)) end
   end
   s.auraMiddle = ns.canCentreAuras() or nil
   -- the quest column under the minimap: the list (keyboard) or the focused quest (controller)
   local W = UIParent:GetWidth()
   local q = _G.ObjectiveTrackerFrame
   if pad and ns.on("focus") then
-    local t = s.mm and s.mm[2] or UIParent:GetHeight() * 0.72
-    s.quest = { W - 290, t - 180, 270, 170 }
-    s.questUnder = true
+    s.quest, s.questUnder = { ns.focusSize() }, true
   elseif q and q:IsVisible() and (q:GetLeft() or 0) > W / 2 then
     s.quest = { rect(q) }
   end
@@ -474,7 +643,15 @@ local function measure()
     end
   end
   if cl then s.cluster = { cl, cb, cr - cl, ct - cb } end
-  s.obs = obstacles(mine)
+  -- while a window has things out of sight, what was there before it opened counts
+  local here = ("%.0f %.0f %s"):format(W, UIParent:GetHeight(), tostring(pad))
+  if ns.madeRoom and ns.madeRoom() and obsBefore and obsBefore.here == here then
+    s.obs = obsBefore
+  else
+    s.obs = obstacles(mine)
+    s.obs.here = here
+    obsBefore = s.obs
+  end
   return s
 end
 
@@ -485,7 +662,7 @@ local function remember(W, H, out, engine)
   scr.layouts = scr.layouts or {}
   local dev = livePad() and "pad" or "kbm"
   local c = { W = W, H = H, pad = livePad(), M = ns.margin(), engine = engine, rects = {} }
-  for k, r in pairs(out) do if type(r) == "table" then c.rects[k] = { r[1], r[2], r[3], r[4] } end end
+  for k, r in pairs(out) do if type(r) == "table" and k ~= "bars" then c.rects[k] = { r[1], r[2], r[3], r[4] } end end
   for k in pairs(NAMES) do
     local f = frameOf(k)
     local p = f and placed[f]
@@ -549,6 +726,9 @@ local function apply(why)
         pin(f, "TOPLEFT", UIParent, "BOTTOMLEFT", r[1] / q, (r[2] + r[4]) / q)
       elseif TOPRIGHT[k] then
         pin(f, "TOPRIGHT", UIParent, "BOTTOMLEFT", (r[1] + r[3]) / q, (r[2] + r[4]) / q)
+      elseif k == "arrow" then
+        local e = arrowExtent(f)
+        pin(f, "CENTER", UIParent, "BOTTOMLEFT", (r[1] + e[1]) / q, (r[2] + e[3]) / q)
       elseif k == "ring" or k == "errors" then
         pin(f, "BOTTOM", UIParent, "BOTTOM", 0, r[2] / q)
         if k == "errors" then f:SetWidth(r[3] / q) end
@@ -572,11 +752,15 @@ local function apply(why)
     if not ok then plog("auras ERR " .. tostring(err)) end
   end
   clusterMoved = out.clusterDy
+  ns.questAt = out.quest
+  ns.ringAt = s.ring and { W / 2 - s.ring.half, out.ring[2] + s.ring.low, W / 2 + s.ring.half, out.ring[2] + s.ring.high } or nil
+  if ns.placeFocus then ns.placeFocus() end
+  ns.hung = out.bars and { bars = out.bars, from = out.barsFrom, gap = 6 * ns.unit(H) } or nil
   remember(W, H, out, from or ns.ENGINE)
   ns.keptLayout = from
   local rep = {}
   for k, v in pairs(out) do
-    if type(v) == "table" then rep[#rep + 1] = ("%s %.0f,%.0f %.0fx%.0f"):format(k, v[1], v[2], v[3], v[4]) end
+    if type(v) == "table" and k ~= "bars" then rep[#rep + 1] = ("%s %.0f,%.0f %.0fx%.0f"):format(k, v[1], v[2], v[3], v[4]) end
   end
   for _, o in ipairs(s.obs) do rep[#rep + 1] = ("obstacle %s %.0f,%.0f %.0fx%.0f"):format(o[5], o[1], o[2], o[3], o[4]) end
   WindwardUIDB.report = rep
@@ -607,8 +791,84 @@ function ns.preview()
   return ns.solve(W, H, ns.margin(), s, (older(W, H)), ns.wants()), s.obs, s, W, H
 end
 function ns.hasElement(k)
+  if k == "arrow" or k == "compass" then return wayFrame(k, true) and true or false end
   for _, n in ipairs(NAMES[k] or {}) do if _G[n] then return true end end
 end
+
+-- What hangs under the status effects stays right under them as they come and go: down at once, up after a moment.
+local waiting
+local function follow()
+  local hung = ns.hung
+  if not hung or unlocked() or not ns.on("layout") then return end
+  local above, still = {}, true
+  for _, b in ipairs(hung.bars) do
+    local k = b[6]
+    if k == "buffs" or k == "debuffs" then
+      b[5] = math.min(b[4], auraShown(k))
+    else
+      local f, y = frameOf(k), ns.under(above, b[1], b[3], hung.from, hung.gap)
+      if f and placed[f] and math.abs(y - b[2]) > 1 then
+        if y < b[2] or waiting and GetTime() - waiting > 3 then
+          local p = placed[f]
+          p[5] = p[5] + (y - b[2]) / ratio(f)
+          b[2] = y
+          replace(f)
+        else
+          waiting, still = waiting or GetTime(), false
+        end
+      end
+    end
+    above[#above + 1] = b
+  end
+  if still then waiting = nil end
+end
+C_Timer.NewTicker(0.25, ns.guard("arrow", follow))
+
+-- The layout again when something it was made from has changed: a size, a place, what is shown. Once it has kept still
+-- for a moment, and not in combat.
+local lastSig, newSig, sigAt, again = nil, nil, 0, 0
+local function signature()
+  local t = { livePad() and "p" or "k" }
+  local function add(...)
+    for i = 1, select("#", ...) do
+      local v = select(i, ...)
+      if type(v) == "number" then t[#t + 1] = math.floor(v / 4 + 0.5) end
+    end
+  end
+  add(UIParent:GetWidth(), UIParent:GetHeight())
+  for _, k in ipairs({ "chat", "dm1", "dm2", "buffs", "debuffs", "mm", "queue", "boss", "focus", "group", "speech", "arrow", "compass" }) do
+    local f = frameOf(k)
+    if f then
+      t[#t + 1] = k
+      if k == "arrow" then
+        local e = arrowExtent(f)
+        if e then add(e[1], e[3]) end
+      else
+        local z = size(f)
+        if z then add(z[1], z[2]) end
+      end
+      if k == "dm1" or k == "dm2" or k == "group" then t[#t + 1] = f:IsVisible() and "v" or "h" end
+    end
+  end
+  for _, n in ipairs({ "EllesmereEAB_XPBar", "EllesmereEAB_RepBar" }) do t[#t + 1] = _G[n] and _G[n]:IsShown() and "x" or "-" end
+  local q, m = _G.ObjectiveTrackerFrame, _G.OpenMapMinimapFrame
+  if livePad() and ns.on("focus") then add(ns.focusSize())
+  elseif q and q:IsVisible() then add(rect(q)) end
+  if not (m and m:IsVisible()) and _G.MinimapCluster then add(rect(_G.MinimapCluster)) end
+  return table.concat(t, ",")
+end
+local function watch()
+  if not done or InCombatLockdown() or unlocked() or not ns.on("layout") then return end
+  local s = signature()
+  if not lastSig then lastSig = s return end
+  if s == lastSig then newSig = nil return end
+  if s ~= newSig then newSig, sigAt = s, GetTime() return end
+  if GetTime() - sigAt < 1.5 or GetTime() - again < 4 then return end
+  lastSig, newSig, again = s, nil, GetTime()
+  plog("changed " .. s)
+  ns.applyLayout("changed")
+end
+C_Timer.NewTicker(0.5, ns.guard("watching", watch))
 
 local early = CreateFrame("Frame")
 early:RegisterEvent("PLAYER_LOGIN"); early:RegisterEvent("PLAYER_ENTERING_WORLD")
