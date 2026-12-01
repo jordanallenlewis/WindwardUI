@@ -28,7 +28,7 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 - With a controller: larger shop, bank, mail, trainer and bag windows, and Baganator's bags for as long as the controller interface is on
 - With a controller: Shortest Path Forever's route on OpenMap's full-screen map
 - With a controller: hold X to sheathe or draw the weapon
-- Hide or show the chat: LB + RB + A, `/windward hide`, or a key of your choice
+- Hide or show the chat: hold B, `/windward hide`, or a key of your choice
 - Fonts: typeface, size, outline and color for each kind of game text
 - Follow the device in use: switch between the keyboard and controller interface by picking one up
 

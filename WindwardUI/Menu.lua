@@ -562,7 +562,7 @@ local function pagePad()
     function() return bags and ns.on("padbags") end, function(v) if bags then ns.setPadBags(v); markDirty() end end, nil, nil, RH)
   if not bags then r.title:SetTextColor(unpack(C.dim)) end
   opt(p, "sheathe", "Hold X to sheathe or draw the weapon", "Out of combat. X keeps its use when pressed.", true, RH)
-  opt(p, "chatkey", "LB + RB + A hides or shows the chat", "With a keyboard: /windward hide, or a key of your choice.", true, RH)
+  opt(p, "chatkey", "Hold B to hide or show the chat", "B keeps its use when pressed. With a keyboard: /windward hide, or a key of your choice.", true, RH)
   opt(p, "autopad", "Follow the device in use", "A controller button, or W A S D, switches. Reloads, never in combat.", nil, RH)
 end
 

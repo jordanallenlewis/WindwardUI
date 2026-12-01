@@ -6,7 +6,7 @@ ns.CHANGES = {
     "With a controller: larger shop, bank, mail, trainer and bag windows.",
     "With a controller: Baganator's bags, on only with the controller interface.",
     "With a controller: hold X to sheathe or draw the weapon.",
-    "Hide or show the chat: LB + RB + A, /windward hide, or a key of your choice.",
+    "Hide or show the chat: hold B, /windward hide, or a key of your choice.",
     "With a controller: Shortest Path Forever's route on OpenMap's full-screen map.",
     "Fixed: the switches on the Companions page did not reach your character.",
   } },

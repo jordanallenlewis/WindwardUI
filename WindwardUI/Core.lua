@@ -60,7 +60,7 @@ local LABEL = {
   windows = "with a controller, larger shop, bank, mail and bag windows", padbags = "with a controller, Baganator's bags",
   sheathe = "with a controller, holding X sheathes or draws the weapon",
   route = "with a controller, Shortest Path's route on OpenMap's map",
-  chatkey = "with a controller, LB + RB + A hides or shows the chat",
+  chatkey = "with a controller, holding B hides or shows the chat",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",
 }
 function ns.on(key)

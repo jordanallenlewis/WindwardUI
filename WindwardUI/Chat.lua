@@ -1,4 +1,4 @@
--- The chat, completely hidden and back: a key, /windward hide, or LB + RB + A with a controller. And the weapon sheathed or
+-- The chat, completely hidden and back: a key, /windward hide, or holding B with a controller. And the weapon sheathed or
 -- drawn by holding X (the attack button). The buttons are only listened to: what they do in the game, they keep doing.
 local _, ns = ...
 local livePad = ns.livePad
@@ -97,20 +97,25 @@ end
 -------------------------------------------------------------------------------
 local HOLD = 0.45
 local down, press = {}, 0
+-- what a button does when it is held down alone, outside of windows
+local function held(b, fn)
+  if down.PADLSHOULDER or down.PADRSHOULDER or down.PADLTRIGGER or down.PADRTRIGGER or inWindow() then return end
+  local mine = press
+  C_Timer.After(HOLD, ns.guard("buttons", function() if down[b] and press == mine and not inWindow() then fn() end end))
+end
 local f = CreateFrame("Frame", nil, UIParent)
 f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
   down[b] = true
   press = press + 1
   if not livePad() then return end
   local both = down.PADLSHOULDER and down.PADRSHOULDER
-  if b == "PAD3" and ns.on("sheathe") and not down.PADLSHOULDER and not down.PADRSHOULDER and not down.PADLTRIGGER
-    and not down.PADRTRIGGER and not InCombatLockdown() and not inWindow() then
-    local mine = press
-    C_Timer.After(HOLD, ns.guard("sheathe", function()
-      if down.PAD3 and press == mine and not InCombatLockdown() and not inWindow() then ns.sheathe() end
-    end))
-  elseif both and b == "PAD1" and ns.on("chatkey") then
-    ns.toggleChat()
+  if b == "PAD3" and ns.on("sheathe") and not InCombatLockdown() then
+    held(b, function() if not InCombatLockdown() then ns.sheathe() end end)
+  elseif b == "PAD2" and ns.on("chatkey") then
+    held(b, function()
+      ns.toggleChat()
+      if UIErrorsFrame then UIErrorsFrame:AddMessage(ns.chatHidden() and "Chat hidden. Hold B to show it." or "Chat shown.", 0.49, 0.95, 0.6) end
+    end)
   elseif both and b == "PADDDOWN" and hiddenNow() then
     ns.toggleChat(false) -- the game opens the chat with these
   end

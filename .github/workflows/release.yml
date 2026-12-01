@@ -31,7 +31,7 @@ jobs:
       - run: python tests/run.py
       - run: sudo apt-get install -y -qq lua-check
       - name: Accidental globals and dead code
-        run: luacheck WindwardUI --std lua51 --no-color --only 111 112 0 511 --new-globals WindwardUIDB WindwardUICharDB WindwardUI WindwardUI_Toggle SlashCmdList SLASH_PADSCAN1 SLASH_WINDWARDUI1 SLASH_WINDWARDUI2 SLASH_AUTOPAD1 BINDING_NAME_WINDWARDUI_TOGGLE BINDING_HEADER_WINDWARDUI
+        run: luacheck WindwardUI --std lua51 --no-color --only 111 112 0 511 --new-globals WindwardUIDB WindwardUICharDB WindwardUI WindwardUI_Toggle WindwardUI_ToggleChat BINDING_NAME_WINDWARDUI_CHAT SlashCmdList SLASH_PADSCAN1 SLASH_WINDWARDUI1 SLASH_WINDWARDUI2 SLASH_AUTOPAD1 BINDING_NAME_WINDWARDUI_TOGGLE BINDING_HEADER_WINDWARDUI
       - name: The zip can be made
         run: python tools/release.py zip WindwardUI.zip && python tools/release.py notes
   release:

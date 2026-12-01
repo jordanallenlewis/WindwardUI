@@ -14,9 +14,24 @@ function ns.windowScale(w, h, sw, sh)
   if not (w and h) or w < 50 or h < 50 then return 1 end
   return math.max(1, math.min(MOST, sh * 0.80 / h, sw * 0.5 / w))
 end
+-- what an item says, while a window is open
+local tip
+local function tips(on)
+  local f, m = GameTooltip, GamepadMode and GamepadMode.FrameControlsManager
+  if not f then return end
+  on = on and m and m.shownFrames and #m.shownFrames > 0
+  if on and not tip then
+    tip = f:GetScale()
+    f:SetScale(tip * 1.3)
+  elseif not on and tip then
+    f:SetScale(tip)
+    tip = nil
+  end
+end
 local function fit()
   if InCombatLockdown() then return end
   local on = livePad() and ns.on("windows")
+  tips(on)
   for _, name in ipairs(LIST) do
     local f = _G[name]
     if type(f) == "table" and f.GetScale and f:IsShown() and f:GetParent() == UIParent then
@@ -36,7 +51,7 @@ local function fit()
     end
   end
 end
-C_Timer.NewTicker(0.2, ns.guard("windows", function() if ns.on("windows") or next(was) then fit() end end))
+C_Timer.NewTicker(0.2, ns.guard("windows", function() if ns.on("windows") or next(was) or tip then fit() end end))
 
 -- Addons for one kind of interface: on with it, off without it. They load with the interface, so the state is set as the
 -- game saves, for the interface that comes next.
