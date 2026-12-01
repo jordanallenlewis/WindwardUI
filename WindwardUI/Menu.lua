@@ -423,6 +423,7 @@ end
 local function pageLayout()
   local p = newPage("Layout", "layout", "Every element gets a free place on the screen you are playing on.")
   opt(p, "layout", "Arrange the interface", "Positions come from this screen's size and shape.", true)
+  opt(p, "room", "Make room for windows", "What an open window would cover steps out of sight until it closes.", true)
   label(p, "On this screen")
   local pending
   slider(p, "Interface size", "How large everything is.", 40, 115, 1, "%",
@@ -556,6 +557,7 @@ local function pagePad()
   opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.", nil, RH)
   opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.", nil, RH)
   opt(p, "route", "Shortest Path's route on OpenMap's full map", "Needs both addons.", true, RH)
+  opt(p, "prompt", "Show the button to press", "X over whoever or whatever it is for, and what LB + RB does while held.", true, RH)
   opt(p, "windows", "Larger shop, bank and bag windows", "The game's own windows, easier to read and reach.", true, RH)
   local bags = ns.padBags()
   local r = toggle(p, "Baganator's bags, with the controller only", bags and "On with the controller interface, off with the keyboard." or "Not installed. It is on CurseForge: Baganator.",

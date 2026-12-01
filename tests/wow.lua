@@ -118,6 +118,9 @@ function GetLocale() return "enUS" end
 function GetBuildInfo() return "1.60.1", "71139", "", 16001 end
 function UnitName() return "Tester" end
 function UnitGUID() return "Player-91-0" end
+function UnitExists() return false end
+function UnitCanAttack() return false end
+function UnitIsDead() return false end
 function IsInGroup() return false end
 function IsMacClient() return false end
 function GetCVar() return "0" end

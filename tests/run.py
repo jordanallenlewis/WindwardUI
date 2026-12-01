@@ -90,7 +90,7 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route"):
+        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
     L, g, ns = start("guard")
@@ -105,6 +105,7 @@ OLD = {
     "1.0.0": '{ margin = 40, last = { pad = { W = 1600 } }, opt = { focus = false }, padLog = { "x" } }',
     "1.1.0": '{ schema = 2, opt = { xptop = true, el_buffs = false }, screens = { ["3840x2160"] = { margin = 30, scale = 0.64 } } }',
     "1.2.0": '{ schema = 2, opt = { windows = true, padbags = true, route = true }, starter = { state = "on", left = { Questie = true }, done = {}, was = {}, opt = {}, addons = {}, cvars = {} } }',
+    "1.3.0": '{ schema = 2, opt = { prompt = true, room = false }, starter = { state = "on", left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 2 } }',
 }
 ODD = {
     "from the future": "{ schema = 99, opt = { layout = true }, something = { 1 }, screens = {} }",
@@ -154,7 +155,7 @@ def autopilot():
       function GetCVar() return "1" end
     """)
     check(ns.starterApply() is True, "autopilot does not start")
-    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "padbags")), "autopilot: an extra is off")
+    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "prompt", "room", "padbags")), "autopilot: an extra is off")
     check(g.HAVE["Questie"] and not g.HAVE["EllesmereUIMinimap"], "autopilot: addons")
     check(g.HAVE["Baganator"] and not g.HAVE["EllesmereUIBags"], "autopilot: controller bags")
     g.fire("PLAYER_LOGOUT")
@@ -178,6 +179,31 @@ def autopilot():
     check(abs(ns.windowScale(340, 444, 1600, 1200) - 1.5) < 1e-6 and ns.windowScale(1500, 1100, 1600, 1200) == 1, "window scale")
     pieces, last = ns.routePieces(L.eval("{ { walk = true, way = { { 0, 0 }, { 1, 0 }, { 1, 1 } } }, { from = { 1, 1 }, to = { 2, 2 } } }"), L.eval("function(p) return p[1], p[2] end"))
     check(len(list(pieces.values())) == 3 and last[1] == 2, "route pieces")
+    T = L.table_from
+    R = lambda *a: T(list(a))
+    check(ns.overlap(R(0, 0, 10, 10), R(5, 5, 20, 20)) and not ns.overlap(R(0, 0, 10, 10), R(10, 0, 20, 10)), "overlap")
+    win = R(100, 100, 900, 900)
+    x, y = ns.beside(R(200, 200, 500, 400), T([win]), 2133, 1200)
+    check(not ns.overlap(R(x, y, x + 300, y + 200), win) and x >= 4 and y >= 4 and x + 300 <= 2129 and y + 200 <= 1196, f"beside: {x} {y}")
+    check(ns.beside(R(0, 0, 300, 200), T([R(0, 0, 2133, 1200)]), 2133, 1200) in (None, (None, None)), "beside: no room")
+    for u, want in (({}, None), ({"busy": True, "soft": True, "softNear": True}, None), ({"soft": True, "softNear": True}, "Talk"),
+                    ({"soft": True, "softNear": True, "softObject": True}, "Use"), ({"soft": True, "softNear": True, "softLoot": True}, "Loot"),
+                    ({"soft": True, "target": True, "targetTalk": True}, "Talk"), ({"target": True, "targetEnemy": True}, "Attack"),
+                    ({"target": True}, None), ({"near": True}, "Attack")):
+        got = ns.promptFor(T(u))
+        check((got[0] if isinstance(got, tuple) else got) == want, f"prompt {u}: {got}")
+    # nameplates came with 1.3.0: written for someone who had Autopilot on before, and nothing else again
+    L, g, ns = start("autopilot later", "{ schema = 2, starter = { state = 'on', left = {}, done = { EllesmereUI = true }, was = {}, opt = {}, addons = {}, cvars = {} } }")
+    L.execute("""
+      C_AddOns.DoesAddOnExist = function(i) return i == "EllesmereUI" end
+      C_AddOns.IsAddOnLoaded = function(i) return i == "EllesmereUI" end
+      EllesmereUIDB = { activeProfile = "A", ppUIScale = 1, profiles = { A = { addons = { EllesmereUIChat = { chat = { bgAlpha = 1 } }, EllesmereUINameplates = {} } } } }
+    """)
+    ns.starterKeep()
+    g.fire("PLAYER_LOGOUT")
+    addons = g.EllesmereUIDB.profiles.A.addons
+    check(addons.EllesmereUINameplates.friendlyNPCNameSize == 17 and addons.EllesmereUIChat.chat.bgAlpha == 1, "autopilot: later settings")
+    check(g.WindwardUIDB.starter.done.EllesmereUI == 2 and g.WindwardUIDB.starter.cvarRev == 2, "autopilot: not noted as done")
     L, g, ns = start("chat")
     ns.toggleChat(); g.tick()
     check(ns.chatHidden() is True, "chat not hidden")

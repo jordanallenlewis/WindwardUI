@@ -104,17 +104,35 @@ local function redraw()
 end
 
 -- the full tracker and the route list: out of sight in controller mode
-local suppressed
+-- LB + RB + Up puts the controller on the tracker: from when both are held its buttons must work, and it must be seen
+-- for as long as the controller is on it.
+local suppressed, dimmed
+local function inUse()
+  local hud, m = _G.GamepadHudMode, GamepadMode and GamepadMode.FrameControlsManager
+  if hud and hud.IsShown and hud:IsShown() then return true end
+  for _, f in ipairs(m and m.shownFrames or {}) do if f == ObjectiveTrackerFrame then return true end end
+end
+local function held() return GamepadMode and GamepadMode.IsHUDBindingModifierDown and GamepadMode.IsHUDBindingModifierDown() end
+function ns.trackerInUse() return livePad() and ns.on("focus") and inUse() or false end
 local function hideLists()
   if not ns.on("focus") then return end
   local pad = livePad()
-  local hud = _G.GamepadHudMode
-  local want = pad and not (hud and hud.IsShown and hud:IsShown()) or false
-  if want ~= suppressed and (suppressed ~= nil or want) and _G._EQT_SetSuppressed then
-    suppressed = want
-    _G._EQT_SetSuppressed("WindwardUI", want)
+  local want = pad and not inUse() or false
+  local off = want and not held()
+  if off ~= suppressed and (suppressed ~= nil or off) and _G._EQT_SetSuppressed then
+    suppressed = off
+    _G._EQT_SetSuppressed("WindwardUI", off)
   end
-  if want and ObjectiveTrackerFrame and ObjectiveTrackerFrame:GetAlpha() > 0 then ObjectiveTrackerFrame:SetAlpha(0) end
+  local t = ObjectiveTrackerFrame
+  if t and want and t:GetAlpha() > 0 then
+    t:SetAlpha(0)
+    dimmed = true
+  elseif t and dimmed and not want then
+    t:SetAlpha(1)
+    dimmed = nil
+  end
+  local back = _G.EllesmereUIQTBackground
+  if back and pad and back:GetAlpha() ~= (want and 0 or 1) then back:SetAlpha(want and 0 or 1) end
   local route = _G.ForeverTrackerCompanion
   if route and pad and route:GetAlpha() > 0 then route:SetAlpha(0) end
   panel:SetAlpha(want and 1 or 0)
@@ -166,4 +184,4 @@ ev:SetScript("OnEvent", function(_, e)
     redraw()
   end
 end)
-C_Timer.NewTicker(0.25, ns.guard("quest display", hideLists))
+C_Timer.NewTicker(0.05, ns.guard("quest display", hideLists))

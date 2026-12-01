@@ -62,11 +62,17 @@ local function typing()
   local n = f and f.GetName and f:GetName()
   return type(n) == "string" and n:find("^ChatFrame%d+EditBox$") ~= nil
 end
+local away = false
 local function apply()
-  local hide = hiddenNow() and not typing()
+  local hide = (hiddenNow() or away) and not typing()
   if not euiHide(hide) then plainHide(hide) end
 end
 function ns.chatHidden() return hiddenNow() end
+function ns.chatAway(v) -- out of the way of a window: Room.lua
+  if v == away then return end
+  away = v
+  ns.guard("chat", apply)()
+end
 function ns.toggleChat(v)
   if type(WindwardUICharDB) ~= "table" then WindwardUICharDB = {} end
   if v == nil then v = not hiddenNow() end
@@ -75,7 +81,7 @@ function ns.toggleChat(v)
 end
 function WindwardUI_ToggleChat() ns.toggleChat() end
 BINDING_NAME_WINDWARDUI_CHAT = "Hide or show the chat"
-C_Timer.NewTicker(0.2, ns.guard("chat", function() if hiddenNow() or kept or next(faded) then apply() end end))
+C_Timer.NewTicker(0.2, ns.guard("chat", function() if hiddenNow() or away or kept or next(faded) then apply() end end))
 
 -------------------------------------------------------------------------------
 -- Weapon
@@ -96,19 +102,36 @@ end
 -- Buttons
 -------------------------------------------------------------------------------
 local HOLD = 0.45
-local down, press = {}, 0
--- what a button does when it is held down alone, outside of windows
-local function held(b, fn)
-  if down.PADLSHOULDER or down.PADRSHOULDER or down.PADLTRIGGER or down.PADRTRIGGER or inWindow() then return end
-  local mine = press
-  C_Timer.After(HOLD, ns.guard("buttons", function() if down[b] and press == mine and not inWindow() then fn() end end))
+local press = 0
+-- Whether a button is down now: the release of a press that did something in the game does not reach an addon.
+local function isDown(b)
+  local s = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID())
+  local i = s and C_GamePad.ButtonBindingToIndex and C_GamePad.ButtonBindingToIndex(b)
+  return i and type(s.buttons) == "table" and s.buttons[i + 1] == true or false
 end
+local lastWindow = 0
+C_Timer.NewTicker(0.1, ns.guard("buttons", function() if inWindow() then lastWindow = GetTime() end end))
+-- what a button does when it is held down alone, outside of windows (and not the press that closed one). Counted frame
+-- by frame: while the game hangs, a short press would look like a long one.
+local watch = CreateFrame("Frame")
+watch:Hide()
+local function held(b, fn)
+  if isDown("PADLSHOULDER") or isDown("PADRSHOULDER") or isDown("PADLTRIGGER") or isDown("PADRTRIGGER") or inWindow() or GetTime() - lastWindow < 0.6 then return end
+  watch.b, watch.fn, watch.mine, watch.t = b, fn, press, 0
+  watch:Show()
+end
+watch:SetScript("OnUpdate", ns.guard("buttons", function(self, dt)
+  if not isDown(self.b) or press ~= self.mine or inWindow() then self:Hide() return end
+  self.t = self.t + math.min(dt, 0.05)
+  if self.t < HOLD then return end
+  self:Hide()
+  self.fn()
+end))
 local f = CreateFrame("Frame", nil, UIParent)
 f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
-  down[b] = true
   press = press + 1
   if not livePad() then return end
-  local both = down.PADLSHOULDER and down.PADRSHOULDER
+  local both = isDown("PADLSHOULDER") and isDown("PADRSHOULDER")
   if b == "PAD3" and ns.on("sheathe") and not InCombatLockdown() then
     held(b, function() if not InCombatLockdown() then ns.sheathe() end end)
   elseif b == "PAD2" and ns.on("chatkey") then
@@ -120,7 +143,6 @@ f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
     ns.toggleChat(false) -- the game opens the chat with these
   end
 end))
-f:SetScript("OnGamePadButtonUp", function(_, b) down[b] = nil end)
 local armed
 local function arm()
   if armed or InCombatLockdown() then return end

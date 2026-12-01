@@ -209,6 +209,7 @@ local NAMES = {
   group = { "EllesmereUIRaidFrameContainer" }, party = { "ERFPartyHeader" },
   rolls = { "GamepadGroupLootRollFrame" }, alerts = { "AlertFrame" }, errors = { "UIErrorsFrame" },
 }
+ns.NAMES = NAMES
 local PADONLY = { ring = true, rolls = true }
 local function frameOf(k, any)
   if not any and ns.on("el_" .. k) == false then return end -- left to the player
@@ -354,11 +355,11 @@ local IGNORE = { "ManagedFrameContainer$", "^SuperTracked", "^Gamepad", "^SmartN
 local STRATA = { BACKGROUND = true, LOW = true, MEDIUM = true }
 local function seen(f, depth)
   for _, g in ipairs({ f:GetRegions() }) do
-    if g:IsVisible() and g:GetAlpha() > 0.05 and (g:GetWidth() or 0) > 4 then return true end
+    if g:IsVisible() and ns.alpha(g) > 0.05 and (g:GetWidth() or 0) > 4 then return true end
   end
   if depth > 0 then
     for _, c in ipairs({ f:GetChildren() }) do
-      if not c:IsForbidden() and c:IsVisible() and c:GetAlpha() > 0.05 and seen(c, depth - 1) then return true end
+      if not c:IsForbidden() and c:IsVisible() and ns.alpha(c) > 0.05 and seen(c, depth - 1) then return true end
     end
   end
 end
@@ -366,7 +367,7 @@ local function obstacles(mine)
   local list, W, H = {}, UIParent:GetWidth(), UIParent:GetHeight()
   for _, f in ipairs({ UIParent:GetChildren() }) do
     pcall(function()
-      if f:IsForbidden() or mine[f] or base[f] or not f:IsVisible() or f:GetAlpha() < 0.1 or not STRATA[f:GetFrameStrata()] then return end
+      if f:IsForbidden() or mine[f] or base[f] or not f:IsVisible() or ns.alpha(f) < 0.1 or not STRATA[f:GetFrameStrata()] then return end
       local n = f:GetName() or ""
       if match(n, IGNORE) or (UIPanelWindows and UIPanelWindows[n]) then return end
       local l, b, w, h = rect(f)

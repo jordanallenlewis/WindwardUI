@@ -28,17 +28,26 @@ ns.STARTER_ADDONS = {
 -- two addons for one job: the second steps aside for the first
 local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
   { "EllesmereUI", "EllesmereUIMythicTimer" } }
-local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route" }
+local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room" }
 local CVARS = {
   { "cameraDistanceMaxZoomFactor", "2.6" }, { "cameraZoomSpeed", "20" }, { "showTimestamps", "%I:%M " },
   { "nameplateShowEnemies", "1" }, { "nameplateShowFriendlyPlayers", "1" }, { "nameplateShowOnlyNameForFriendlyPlayerUnits", "1" },
   { "nameplateShowClassColor", "1" }, { "nameplateShowFriendlyClassColor", "1" }, { "nameplateUseClassColorForFriendlyPlayerUnitNames", "1" },
   { "GamepadShowPersistentInputLegend", "0" },
+  -- the names of other players' pets stand in the world, as large as they are near
+  { "UnitNameFriendlyPetName", "0", 2 }, { "UnitNameFriendlyMinionName", "0", 2 }, { "UnitNameFriendlyGuardianName", "0", 2 },
 }
+local CVAR_REV = 2
 
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
-local function set(addon, var, path, value, new) W[#W + 1] = { addon, var, path, value, new } end
+-- rev: since when; what an addon has had already is not written again
+local REV = { EllesmereUI = 2 }
+local function set(addon, var, path, value, new, rev) W[#W + 1] = { addon, var, path, value, new, rev or 1 } end
+local function had(st, addon)
+  local d = st.done[addon]
+  return d == true and 1 or tonumber(d) or 0
+end
 for k in ("AutoSellJunk AutoSellShowSummary AutoRepairGear AutoRepairShowSummary FasterLooting HideErrorMessages DurabilityStatus "
   .. "ShowFlightTimes FlightBarBackground FlightBarDestination FlightBarNextHop TipModEnable TipShowRank TipShowTarget "
   .. "NoConfirmLoot NoDuelRequests AutoResNoCombat AutoAcceptRes EnhanceDressup DressupItemButtons DressupAnimControl "
@@ -99,6 +108,15 @@ for k, v in pairs({ bgAlpha = 0.15, hideBorders = true, sidebarVisibility = "mou
   idleFadeStrength = 35, tabInnerPaddingX = 2 }) do
   set(E, EV, { "profiles", A, "addons", "EllesmereUIChat", "chat", k }, v)
 end
+-- nameplates: names that can be read from a sofa, quest progress on who it is about, the target unmistakable
+for k, v in pairs({ showFriendlyNPCs = true, friendlyNPCNameSize = 17, friendlyNPCTitleSize = 13,
+  friendlyNPCNameColor = { r = 0.62, g = 0.95, b = 0.55 }, friendlyNPCTitleColor = { r = 0.86, g = 0.86, b = 0.86, a = 0.9 },
+  friendlyNameSize = 17, friendlyBelowNameSize = 13, friendlyNameOnlyYOffset = -20,
+  healthBarWidth = 40, healthBarHeight = 24, textSlotTop = "enemyName", textSlotTopSize = 18, textSlotLeft = "level", textSlotLeftSize = 14,
+  textSlotRight = "healthPercent", textSlotRightSize = 14, castBarHeight = 22, castNameSize = 14, castTimerSize = 14,
+  showTargetArrows = true, targetArrowScale = 1.2, targetScale = 115, replaceQuestIconWithObjective = true, classificationHideRare = false }) do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUINameplates", k }, v, true, 2)
+end
 ns.STARTER_VALUES = W
 
 -------------------------------------------------------------------------------
@@ -140,11 +158,11 @@ function ns.starterWrite()
   st.done = type(st.done) == "table" and st.done or {}
   local ready = {}
   for _, w in ipairs(W) do
-    local addon, var, path, value, new = unpack(w, 1, 5)
+    local addon, var, path, value, new, rev = unpack(w, 1, 6)
     if st.left[addon] and ready[addon] == nil then
       ready[addon] = C_AddOns.IsAddOnLoaded(addon) and type(_G[var]) == "table" or false
     end
-    if ready[addon] then
+    if ready[addon] and rev > had(st, addon) then
       each(_G[var], path, 1, {}, new, function(t, k, keys)
         local id = var
         for n = 1, #path do id = id .. "\2" .. tostring(keys[n]) end
@@ -161,7 +179,7 @@ function ns.starterWrite()
     end
   end
   for addon in pairs(st.left) do
-    if ready[addon] or ready[addon] == nil and C_AddOns.IsAddOnLoaded(addon) then st.left[addon], st.done[addon] = nil, true end
+    if ready[addon] or ready[addon] == nil and C_AddOns.IsAddOnLoaded(addon) then st.left[addon], st.done[addon] = nil, REV[addon] or true end
   end
 end
 
@@ -200,11 +218,24 @@ function ns.starterWaiting()
   return false
 end
 
+local function cvars(st, since)
+  for _, c in ipairs(CVARS) do
+    local now = C_CVar.GetCVar(c[1])
+    if (c[3] or 1) > since and now ~= nil and now ~= c[2] then
+      if st.cvars[c[1]] == nil then st.cvars[c[1]] = now end
+      pcall(SetCVar, c[1], c[2])
+    end
+  end
+  st.cvarRev = CVAR_REV
+end
+
 -- what came later: an addon installed since, an extra of a newer version
 function ns.starterKeep()
   local st = WindwardUIDB.starter
   if not ns.starterOn() then return end
-  for _, k in ipairs({ "left", "done", "opt" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
+  for _, k in ipairs({ "left", "done", "opt", "cvars" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
+  local rev = tonumber(st.cvarRev) or 1
+  if rev < CVAR_REV and not InCombatLockdown() then cvars(st, rev) end
   for _, k in ipairs(EXTRAS) do
     if st.opt[k] == nil then
       st.opt[k] = ns.on(k)
@@ -212,7 +243,7 @@ function ns.starterKeep()
     end
   end
   for _, a in ipairs(ns.STARTER_ADDONS) do
-    if not st.done[a[1]] and C_AddOns.IsAddOnLoaded(a[1]) then st.left[a[1]] = true end
+    if had(st, a[1]) < (REV[a[1]] or 1) and C_AddOns.IsAddOnLoaded(a[1]) then st.left[a[1]] = true end
   end
 end
 
@@ -260,7 +291,7 @@ function ns.starterApply()
   local db = WindwardUIDB
   local st = ns.starterOn() and db.starter or {}
   for _, k in ipairs({ "was", "addons", "cvars", "opt" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
-  st.state, st.left = "on", {}
+  st.state, st.left, st.done = "on", {}, {}
   db.starter = st
   local me = UnitGUID("player")
   local function state(id, on)
@@ -282,13 +313,7 @@ function ns.starterApply()
     ns.set(k, true)
   end
   ns.padAddons(ns.livePad())
-  for _, c in ipairs(CVARS) do
-    local now = C_CVar.GetCVar(c[1])
-    if now ~= nil and now ~= c[2] then
-      if st.cvars[c[1]] == nil then st.cvars[c[1]] = now end
-      pcall(SetCVar, c[1], c[2])
-    end
-  end
+  cvars(st, 0)
   if not st.chat and stockChat() then
     st.chat = true
     local ok, err = pcall(chatTabs)
@@ -309,7 +334,7 @@ function ns.starterUndo()
   for k, v in pairs(st.opt or {}) do ns.set(k, v) end
   for k, v in pairs(st.cvars or {}) do pcall(SetCVar, k, v) end
   if st.chat then pcall(FCF_ResetChatWindows) end
-  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done = "undo", nil, nil, nil, nil, nil, nil
+  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done, st.cvarRev = "undo", nil, nil, nil, nil, nil, nil, nil
   return true
 end
 

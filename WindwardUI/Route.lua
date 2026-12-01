@@ -146,3 +146,15 @@ local function tick()
   thickness()
 end
 C_Timer.NewTicker(0.1, ns.guard("route", function() if layer or WorldMapFrame and WorldMapFrame:IsShown() then tick() end end))
+
+-- Addons that draw on the minimap ask GetMinimapShape whether it is square, and take it for round when nobody answers:
+-- routes and pins then end on a circle inside a square map. OpenMap's minimap does not answer, so it is done for it.
+local function shape()
+  local db = _G.OpenMapMinimapDB
+  return type(db) == "table" and db.shape == "square" and "SQUARE" or "ROUND"
+end
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:SetScript("OnEvent", function()
+  if C_AddOns.IsAddOnLoaded("OpenMapMinimap") and not GetMinimapShape then GetMinimapShape = shape end
+end)

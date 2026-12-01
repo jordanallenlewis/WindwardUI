@@ -46,19 +46,27 @@ function ns.guard(part, fn)
   end
 end
 
+-- how visible a frame is; what the game keeps a secret counts as visible
+function ns.alpha(f)
+  local a = f:GetAlpha()
+  return issecretvalue and issecretvalue(a) and 1 or a
+end
+
 function ns.livePad()
   return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() and true or false
 end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
 local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false,
-  windows = false, padbags = false, sheathe = false, chatkey = false, route = false }
+  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, room = true }
 local LABEL = {
   layout = "arrange the interface for this screen", xptop = "EllesmereUI XP bar on the top edge",
   focus = "with a controller, show only the focused quest",
   fonts = "your own fonts for the game's text",
   windows = "with a controller, larger shop, bank, mail and bag windows", padbags = "with a controller, Baganator's bags",
   sheathe = "with a controller, holding X sheathes or draws the weapon",
+  prompt = "with a controller, the button to press over whoever or whatever it is for",
+  room = "what a window would cover steps out of sight",
   route = "with a controller, Shortest Path's route on OpenMap's map",
   chatkey = "with a controller, holding B hides or shows the chat",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",

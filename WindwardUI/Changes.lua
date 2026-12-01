@@ -1,6 +1,14 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "1.3.0", "December 1, 2026", {
+    "Open windows no longer sit on top of the interface: what one would cover steps out of sight until it closes, and item tooltips go beside the windows.",
+    "With a controller: the button to press, large, over whoever or whatever it is for, when you are near enough. Hold LB + RB to see what those buttons do.",
+    "Autopilot: larger, clearer nameplates with EllesmereUI, and no names of other players' pets floating in the world.",
+    "Shortest Path's route reaches the edge of OpenMap's square minimap.",
+    "Fixed: LB + RB + Up with only the focused quest shown put the controller on a list that could not be seen.",
+    "Fixed: a short press of B or X could count as a hold, and hide the chat or sheathe the weapon.",
+  } },
   { "1.2.0", "December 1, 2026", {
     "Autopilot: for a first character, or if you would rather not think about it. One press turns on every extra and the addons that go with them, with settings that work well together. Can be taken back.",
     "With a controller: larger shop, bank, mail, trainer and bag windows.",

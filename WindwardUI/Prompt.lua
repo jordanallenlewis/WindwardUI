@@ -1,0 +1,191 @@
+-- With a controller: what the X button does right now, over whoever or whatever it does it to. And, while LB and RB are
+-- held, what the other buttons do then. The game's own order decides (its interact button), it is only shown here.
+local ADDON, ns = ...
+local livePad = ns.livePad
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+
+-- what the interact button would do. u: what there is to know; returns the word, the unit, and whether it is near enough
+function ns.promptFor(u)
+  if u.busy then return end
+  if u.soft and (u.softNear or not u.target) then
+    if u.softLoot then return "Loot", "softinteract", u.softNear or false end
+    if u.softEnemy then return "Attack", "softinteract", true end
+    return u.softObject and "Use" or "Talk", "softinteract", u.softNear or false
+  end
+  if u.target then
+    if u.targetLoot then return "Loot", "target", true end
+    if u.targetTalk then return "Talk", "target", true end
+    if u.targetEnemy then return "Attack", "target", true end
+    return
+  end
+  if u.near then return "Attack", "softenemy", true end
+end
+
+if not CreateFrame then return end
+
+local FONT = MEDIA .. "SchibstedGrotesk-SemiBold.ttf"
+local function text(f, size)
+  local fs = f:CreateFontString(nil, "OVERLAY")
+  if not fs:SetFont(FONT, size, "") then fs:SetFont(STANDARD_TEXT_FONT, size, "") end
+  fs:SetShadowColor(0, 0, 0, 0.9)
+  fs:SetShadowOffset(1, -1)
+  fs:SetTextColor(1, 1, 1)
+  return fs
+end
+-- the button as it is on the controller in use: Xbox, PlayStation or Switch
+local function icon(t, key)
+  local ok, atlas = pcall(function() return InputIconTextureSetUtility.GetNormalActiveInputIconButtonTexture(key) end)
+  if ok and type(atlas) == "string" and C_Texture.GetAtlasInfo(atlas) then t:SetAtlas(atlas) return true end
+  return nil, _G["KEY_ABBR_" .. key] -- the game's own letters
+end
+local function back(f, file, edge)
+  local t = f:CreateTexture(nil, "BACKGROUND")
+  t:SetTexture(MEDIA .. file)
+  t:SetTextureSliceMargins(edge, edge, edge, edge)
+  t:SetAllPoints()
+  t:SetVertexColor(0.03, 0.07, 0.06, 0.92)
+  return t
+end
+
+local pill = CreateFrame("Frame", "WindwardUIPrompt", UIParent)
+pill:SetFrameStrata("MEDIUM")
+pill:SetSize(120, 52)
+pill:Hide()
+local edge = back(pill, "round", 24)
+edge:SetVertexColor(0.49, 0.95, 0.60, 0.95) -- a rim that stands out from the world
+local fill = back(pill, "round", 24)
+fill:ClearAllPoints()
+fill:SetPoint("TOPLEFT", 2, -2)
+fill:SetPoint("BOTTOMRIGHT", -2, 2)
+fill:SetDrawLayer("BACKGROUND", 1)
+local btn = pill:CreateTexture(nil, "ARTWORK")
+btn:SetSize(72, 72) -- the picture has room around it
+btn:SetPoint("CENTER", pill, "LEFT", 27, 0)
+local letter = text(pill, 30)
+letter:SetPoint("CENTER", btn)
+local word = text(pill, 26)
+word:SetPoint("LEFT", pill, "LEFT", 52, 0)
+local pulse = pill:CreateAnimationGroup()
+pulse:SetLooping("BOUNCE")
+local grow = pulse:CreateAnimation("Scale")
+grow:SetScaleFrom(1, 1)
+grow:SetScaleTo(1.06, 1.06)
+grow:SetDuration(0.7)
+grow:SetSmoothing("IN_OUT")
+
+local function modified() return GamepadMode and GamepadMode.IsHUDBindingModifierDown and GamepadMode.IsHUDBindingModifierDown() or false end
+local function ask(fn, ...) return fn and fn(...) or false end
+local function look()
+  local m = GamepadMode and GamepadMode.FrameControlsManager
+  local u = { busy = InCombatLockdown() or m and m.shownFrames and #m.shownFrames > 0 or ask(UnitOnTaxi, "player") or ask(UnitIsDeadOrGhost, "player")
+    or modified() or not UIParent:IsVisible() }
+  if u.busy then return u end
+  local s = "softinteract"
+  u.softObject = ask(UnitIsGameObject, s)
+  if UnitExists(s) or u.softObject then
+    u.soft = true
+    u.softNear = ask(UnitIsInInteractRange, s)
+    u.softLoot = ask(UnitHasLootInteraction, s)
+    u.softEnemy = not u.softObject and UnitCanAttack("player", s) and not UnitIsDead(s)
+  end
+  if UnitExists("target") then
+    u.target = true
+    u.targetLoot = ask(UnitHasLootInteraction, "target")
+    u.targetTalk = ask(UnitIsInteractable, "target")
+    u.targetEnemy = UnitCanAttack("player", "target") and not UnitIsDead("target") and not ask(IsCurrentSpell, 6603)
+  end
+  u.near = UnitExists("softenemy") and UnitCanAttack("player", "softenemy") and not UnitIsDead("softenemy")
+  return u
+end
+
+-- a nameplate for whoever the button is for, to be over it; the game's own small picture makes room
+local PLATES = { SoftTargetNameplateInteract = { "1", "0" }, SoftTargetNameplateSize = { "0", "20" } }
+local set
+local function plates(on)
+  if on == (set or false) or InCombatLockdown() or not (C_CVar and C_CVar.SetTempCVar) then return end
+  set = on
+  for k, v in pairs(PLATES) do pcall(C_CVar.SetTempCVar, k, on and v[1] or v[2]) end
+end
+local function plateOf(unit)
+  local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+  if ok and p and not p:IsForbidden() and p:IsVisible() then return p end
+end
+local shownFor
+local function draw()
+  local on = livePad() and ns.on("prompt")
+  plates(on)
+  local what, unit, near
+  if on then what, unit, near = ns.promptFor(look()) end
+  if not (what and near) then -- too far: the press would do something else
+    if pill:IsShown() then
+      pulse:Stop()
+      pill:Hide()
+    end
+    return
+  end
+  local p = plateOf(unit)
+  if shownFor ~= (p or pill) or not pill:IsShown() then
+    shownFor = p or pill
+    pill:ClearAllPoints()
+    if p then
+      pill:SetPoint("BOTTOM", p, "TOP", 0, 10)
+    else
+      pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12)
+    end
+  end
+  if word:GetText() ~= what then
+    word:SetText(what)
+    pill:SetWidth(52 + word:GetStringWidth() + 20)
+  end
+  local ok, alt = icon(btn, "PAD3")
+  btn:SetShown(ok or false)
+  letter:SetText(ok and "" or alt or "X")
+  if not pill:IsShown() then
+    pill:Show()
+    pulse:Play()
+  end
+end
+C_Timer.NewTicker(0.1, ns.guard("prompt", draw))
+
+-------------------------------------------------------------------------------
+-- LB and RB held
+-------------------------------------------------------------------------------
+local KEYS = { { "PADDUP", "PROMPT_VIEW_QUEST_TRACKER", "Quests" }, { "PADDDOWN", "PROMPT_VIEW_CHAT", "Chat" },
+  { "PADDLEFT", "PROMPT_PREVIOUS_ACTION_PAGE", "Previous bar" }, { "PADDRIGHT", "PROMPT_NEXT_ACTION_PAGE", "Next bar" },
+  { "PAD4", "PROMPT_VIEW_BUFFS", "Buffs" }, { "PAD1", "BINDING_NAME_TARGETFOCUS", "Target focus" },
+  { "PAD3", "BINDING_NAME_TOGGLESHEATH", "Weapon" }, { "PAD2", "PROMPT_OPEN_BAGS", "Bags" } }
+local keys
+local function build()
+  keys = CreateFrame("Frame", "WindwardUIShortcuts", UIParent)
+  keys:SetFrameStrata("MEDIUM")
+  back(keys, "round", 16)
+  local W = 0
+  for i, k in ipairs(KEYS) do
+    local t = keys:CreateTexture(nil, "ARTWORK")
+    t:SetSize(54, 54) -- the pictures have room around them
+    k.t, k.x, k.y = t, i > 4 and 1 or 0, -10 - ((i - 1) % 4) * 40
+    local fs = text(keys, 18)
+    fs:SetPoint("LEFT", t, "CENTER", 26, 0)
+    fs:SetText(_G[k[2]] or k[3])
+    local ok, alt = icon(t, k[1])
+    if not ok then
+      local l = text(keys, 20)
+      l:SetPoint("CENTER", t)
+      l:SetText(alt or "")
+    end
+    W = math.max(W, fs:GetStringWidth())
+  end
+  local cw = 36 + 8 + W + 22
+  for _, k in ipairs(KEYS) do k.t:SetPoint("TOPLEFT", keys, "TOPLEFT", 5 + k.x * cw, k.y + 9) end
+  keys:SetSize(14 + cw * 2, 4 * 40 + 16)
+  keys:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 270)
+  keys:Hide()
+end
+C_Timer.NewTicker(0.05, ns.guard("prompt", function()
+  local on = livePad() and ns.on("prompt") and not InCombatLockdown() and modified() or false
+  if not keys then
+    if not on then return end
+    build()
+  end
+  if keys:IsShown() ~= on then keys:SetShown(on) end
+end))
