@@ -1,0 +1,169 @@
+-- The stage: the one place that decides how visible a frame is. Parts of WindwardUI have a say (a window would cover it,
+-- nothing is going on, it yields to something else), each under its own reason; the lowest counts. What a frame's own
+-- addon wants is kept aside and is back the moment nobody has a say any more. The game may keep how visible a frame is a
+-- secret: such a value can be kept and given back, not reckoned with, so those frames change at once instead of fading.
+local _, ns = ...
+local stage = {}
+ns.stage = stage
+
+-- the pure part: from what is wanted and how far it is, one step on
+function stage.lowest(votes)
+  local low
+  for _, v in pairs(votes) do if not low or v < low then low = v end end
+  return low
+end
+function stage.step(now, goal, dt, seconds)
+  if seconds <= 0 then return goal end
+  local d = dt / seconds
+  if now < goal then return math.min(goal, now + d) end
+  return math.max(goal, now - d)
+end
+
+local secret = issecretvalue or function() return false end
+local recs, setting, moving, driver = {}, false, false, nil
+local hooked, snaps = {}, {}
+local function snap(f)
+  if snaps[f] == nil then
+    local n = f.GetName and f:GetName()
+    snaps[f] = n and ns.catalog and ns.catalog.like(n, ns.catalog.SNAP) or false
+  end
+  return snaps[f]
+end
+
+local function write(f, v)
+  setting = true
+  pcall(f.SetAlpha, f, v)
+  setting = false
+end
+local function show(f, r)
+  if r.secret then
+    -- nothing can be reckoned with: out of sight, or as its addon had it
+    if r.now < 0.999 then write(f, r.now > 0.02 and r.now or 0) else write(f, r.base) end
+  else
+    r.wrote = r.base * r.now
+    write(f, r.wrote)
+  end
+end
+-- its addon has set it: that is what it goes back to
+local function based(r, a)
+  r.secret = secret(a)
+  r.base = a
+end
+local function hook(f)
+  if hooked[f] then return end
+  hooked[f] = true
+  hooksecurefunc(f, "SetAlpha", function(self, a)
+    local r = recs[self]
+    if setting or not r then return end
+    based(r, a)
+    show(self, r)
+  end)
+  if f.SetAlphaFromBoolean then
+    hooksecurefunc(f, "SetAlphaFromBoolean", function(self)
+      local r = recs[self]
+      if setting or not r then return end
+      based(r, self:GetAlpha())
+      show(self, r)
+    end)
+  end
+end
+
+local function drop(f, r)
+  recs[f] = nil
+  write(f, r.base)
+end
+local function turn(dt)
+  moving = false
+  for f, r in pairs(recs) do
+    -- set in a way that is not listened to
+    if r.secret then
+      if r.now < 0.02 then write(f, 0) end
+    else
+      local a = f:GetAlpha()
+      if secret(a) then
+        based(r, a)
+      elseif r.wrote and math.abs(a - r.wrote) > 0.01 then
+        based(r, a)
+        show(f, r)
+      end
+    end
+    if r.now ~= r.goal then
+      local s = r.secret and 0 or r.seconds
+      r.now = stage.step(r.now, r.goal, dt, s)
+      show(f, r)
+      if r.now ~= r.goal then moving = true end
+    end
+    if r.now >= 1 and next(r.votes) == nil then drop(f, r) end
+  end
+end
+
+-- level: how visible at most (0 to 1), nil takes the say back. seconds: how long the change takes, all the way
+function stage.vote(f, reason, level, seconds)
+  local r = recs[f]
+  if level and level >= 1 then level = nil end
+  if not r then
+    if not level then return end
+    hook(f)
+    r = { votes = {}, now = 1, goal = 1, seconds = 0 }
+    based(r, f:GetAlpha())
+    if not r.secret then r.wrote = r.base end
+    recs[f] = r
+  end
+  if r.votes[reason] == level then return end
+  r.votes[reason] = level
+  r.goal = stage.lowest(r.votes) or 1
+  r.seconds = snap(f) and 0 or seconds or 0
+  if r.seconds <= 0 or r.secret then
+    r.now = r.goal
+    show(f, r)
+    if r.now >= 1 and next(r.votes) == nil then drop(f, r) end
+  else
+    moving = true
+    if driver then driver:Show() end
+  end
+end
+function stage.has(f, reason)
+  local r = recs[f]
+  return r and r.votes[reason] ~= nil or false
+end
+-- takes a reason back everywhere, or where keep says no
+function stage.clear(reason, keep, seconds)
+  local list = {}
+  for f, r in pairs(recs) do if r.votes[reason] ~= nil and not (keep and keep[f]) then list[#list + 1] = f end end
+  for _, f in ipairs(list) do stage.vote(f, reason, nil, seconds) end
+end
+function stage.any(reason)
+  for _, r in pairs(recs) do if r.votes[reason] ~= nil then return true end end
+  return false
+end
+-- as visible as its own addon wants it (1 where that is a secret), whatever is said here
+function stage.own(f)
+  local r = recs[f]
+  if r then return r.secret and 1 or r.base end
+  return ns.alpha(f)
+end
+function stage.hidden(f)
+  local r = recs[f]
+  return r and r.goal < 0.05 or false
+end
+stage.turn = turn
+
+if not CreateFrame then return end
+driver = CreateFrame("Frame")
+driver:Hide()
+local since = 0
+driver:SetScript("OnUpdate", ns.guard("stage", function(self, dt)
+  turn(math.min(dt, 0.1))
+  if not moving then self:Hide() end
+end))
+C_Timer.NewTicker(0.05, ns.guard("stage", function()
+  if next(recs) and not driver:IsShown() then turn(0) end
+end))
+-- EllesmereUI's own arranging: everything as it is
+C_Timer.NewTicker(0.2, ns.guard("stage", function()
+  if EllesmereUI and EllesmereUI._unlockActive then for f, r in pairs(recs) do drop(f, r) end end
+end))
+-- everything as its own addon has it, before the settings are saved
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGOUT")
+ev:SetScript("OnEvent", function() for f, r in pairs(recs) do drop(f, r) end end)

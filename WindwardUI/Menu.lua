@@ -454,7 +454,9 @@ local function pageLayout()
     end)
   end)
   label(p, "Extras, off until you turn them on")
-  opt(p, "xptop", "XP bar on the top edge", "EllesmereUI's XP and reputation bars.")
+  opt(p, "xptop", "XP bar on the top edge", "Better Forever XP's, or EllesmereUI's.", true)
+  opt(p, "rest", "Rest in inns and cities", "Buffs and what is for a fight fade away while nothing is going on.", true)
+  opt(p, "wide", "Comfortable view on very wide screens", "Nothing in the far corners of a 32:9 screen.", true)
 end
 
 local function pageScreens()
@@ -563,7 +565,7 @@ local function pagePad()
   opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.", nil, RH)
   opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.", nil, RH)
   opt(p, "route", "Shortest Path's route on OpenMap's full map", "Needs both addons.", true, RH)
-  opt(p, "prompt", "Show the button to press", "X over whoever or whatever it is for, and what LB + RB does while held.", true, RH)
+  opt(p, "prompt", "Show the button to press", "X, or the interact key, over whoever it is for; what LB + RB does while held.", true, RH)
   opt(p, "windows", "Larger shop, bank and bag windows", "The game's own windows, easier to read and reach.", true, RH)
   local bags = ns.padBags()
   local r = toggle(p, "Baganator's bags, with the controller only", bags and "On with the controller interface, off with the keyboard." or "Not installed. It is on CurseForge: Baganator.",
@@ -1398,6 +1400,7 @@ function ns.ToggleMenu(page)
     win:SetShown(not win:IsShown())
   end
 end
+ns.ui = { C = C, art = art, shape = shape, text = text, button = button }
 function WindwardUI_Toggle() ns.ToggleMenu() end
 BINDING_NAME_WINDWARDUI_TOGGLE = "Open the options"
 
@@ -1516,7 +1519,6 @@ ev:SetScript("OnEvent", function()
       if seen then print(("|cff7cf29aWindwardUI|r is now version %s. /windward news shows what changed."):format(VERSION))
       else
         print("|cff7cf29aWindwardUI|r is arranging your interface. /windward opens the options.")
-        if not InCombatLockdown() and ns.ToggleMenu then ns.ToggleMenu("autopilot") end -- once, on a new install
       end
     end)
   end

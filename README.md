@@ -12,21 +12,24 @@
 - **Makes room for windows.** What an open shop, bag or map would cover steps out of sight until it closes, and item tooltips go beside it.
 - **Share a layout as a code.** One short line of text. Whoever pastes it gets your layout, fitted to their screen.
 - **Leaves your settings alone.** Unless you turn on Autopilot, no other addon's settings are written. Positions and Edit Mode never are. Turn it off, reload, and everything is back where you had it.
+- **Watches the result.** A frame that appears later and lands on something is arranged around. Where there is no room for both, what can be missed steps aside.
+- **Legible.** With Autopilot, the interface gets larger on screens with few lines, as far as everything fits.
 - **Survives updates.** Your layout stays as it is when the addon is updated, and a copy of your settings is made before they change.
 
 ## Autopilot
 
-New to the game, or not picky? One press on the Autopilot page turns on every extra and the addons below, and gives them settings that work well together, on any screen, with controller or keyboard. Addons you install later are set up too. One press takes it all back.
+New to the game, or not picky? The first login asks one question. One press turns on every extra and the addons below, and gives them settings that work well together, on any screen, with controller or keyboard. Addons you install later are set up too. One press takes it all back.
 
-It uses EllesmereUI, Questie, Shortest Path Forever, OpenMap, OpenMap Minimap, Spoken, Dialogue UI, Leatrix Plus, and Baganator with a controller. None of them is included: each is its author's own work, installed and updated from its own page. Addons cannot install other addons, so the page lists what is missing.
+It uses EllesmereUI, Questie, Shortest Path Forever, OpenMap, OpenMap Minimap, Spoken, Dialogue UI, Better Forever XP, Leatrix Plus, and Baganator with a controller. None of them is included: each is its author's own work, installed and updated from its own page. Addons cannot install other addons, so the page lists what is missing.
 
 ## Extras
 
 Out of the box it only arranges. Everything below is an extra, off until you turn it on:
 
-- EllesmereUI's XP bar on the top edge
+- Rest: in inns and cities, buffs and what is for a fight fade away while nothing is going on
+- The XP bar on the top edge: Better Forever XP's, or EllesmereUI's
 - With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
-- With a controller: the button to press, over whoever or whatever it is for, and a list of what the buttons do while LB + RB are held
+- The button to press (the interact key with a keyboard), over whoever or whatever it is for; with a controller also a list of what the buttons do while LB + RB are held
 - With a controller: larger shop, bank, mail, trainer and bag windows, and Baganator's bags for as long as the controller interface is on
 - With a controller: Shortest Path Forever's route on OpenMap's full-screen map
 - With a controller: hold X to sheathe or draw the weapon
@@ -61,6 +64,8 @@ From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download
 | `/windward restore` | Settings from before the last update |
 | `/windward autopilot` | The Autopilot page |
 | `/windward hide` | Hide or show the chat |
+| `/windward welcome` | The first question again |
+| `/windward rest on` | Fade combat elements in inns and cities |
 | `/windward help` | All commands |
 
 ## Streaming to other devices
@@ -72,7 +77,11 @@ In Moonlight, choose the native resolution of each device and let the host chang
 - Nothing moves in combat. What a fight held back is done when it ends.
 - EllesmereUI's chat and Edit Mode's own unit frames and action bars stay where you put them. The rest is arranged around them.
 - On narrow screens (4:3) with a crowded interface there may not be room for everything. What comes and goes, like the speech panel, then covers as little as possible.
-- Tested in the game on one 4:3 screen at 2732x2048 with a controller. Other aspect ratios are checked by the tests. The default interface without EllesmereUI, raids, and other full interface addons have had little testing in the game. Reports are welcome: `/windward`, Bug report.
+- Tested in the game at 1920x1080, 2560x1440, 2560x1600, 3440x1440 and 3840x2160 with controller and keyboard, at 1366x768 with a keyboard, and once with nothing but the default interface. Other shapes are checked by the tests. Raids and other full interface addons have had little testing in the game. Reports are welcome: `/windward`, Bug report.
+
+## How it works
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Support
 

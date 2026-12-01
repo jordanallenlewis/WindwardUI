@@ -50,6 +50,7 @@ function ns.openStore()
   end
   -- settings written by a newer version keep its number: it must not run its steps on them twice
   db.schema = math.max(from, ns.SCHEMA)
+  if new then db.welcome = "new" end -- until there is an answer (Welcome.lua)
   db.version = C_AddOns.GetAddOnMetadata(ADDON, "Version")
 end
 

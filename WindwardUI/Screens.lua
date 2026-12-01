@@ -73,6 +73,44 @@ local function takeUp()
   if v then setScale(v) end
 end
 
+-- With Autopilot on and no size chosen for a screen: one that can be read on it, worked out once per screen and taken up
+-- again with it. A size the player sets (here, in EllesmereUI or in the game) stands.
+-- a screen with no size worked out: the one another screen got does not stay
+local function leave()
+  local db = WindwardUIDB
+  local was = db.sized and db.sized ~= ns.screenKey() and all()[db.sized]
+  if not was then return end
+  if type(was.auto) == "number" and db.sizeWas and math.abs(UIParent:GetScale() - was.auto) < 0.01 then setScale(db.sizeWas) end
+  db.sized, db.sizeWas = nil, nil
+end
+local function auto()
+  if not (ns.starterOn and ns.starterOn()) or not ns.fitsAt then return end
+  local s, w, h = ns.screen(), physical()
+  if s.scale or WindwardUIDB.baseScale then return end
+  if s.auto == false then return leave() end
+  if not s.auto then
+    if s.layouts and next(s.layouts) and h >= 1080 then return leave() end
+    local ok, v = pcall(ns.legible, h, function(v) return ns.fitsAt(v, w, h) end)
+    if not ok then plog("size ERR " .. tostring(v)) return end
+    s.auto = v
+    plog(("size for %s: %.2f"):format(ns.screenKey(), v))
+  end
+  if WindwardUIDB.sized == ns.screenKey() then
+    if math.abs(UIParent:GetScale() - s.auto) > 0.01 then s.auto = false end -- changed by the player since
+    return
+  end
+  WindwardUIDB.sized = ns.screenKey()
+  WindwardUIDB.sizeWas = WindwardUIDB.sizeWas or UIParent:GetScale()
+  setScale(s.auto)
+end
+ns.autoSize = auto
+function ns.unsize()
+  local back = WindwardUIDB.sizeWas
+  for _, s in pairs(all()) do s.auto = nil end
+  WindwardUIDB.sized, WindwardUIDB.sizeWas = nil, nil
+  if back then setScale(back) end
+end
+
 local now, waiting
 local function check()
   if not WindwardUIDB then return end
@@ -95,5 +133,10 @@ local checking = ns.guard("screens", check)
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_REGEN_ENABLED" and not waiting then return end
   checking()
-  if e == "PLAYER_ENTERING_WORLD" then C_Timer.After(0, checking) end
+  if e == "PLAYER_ENTERING_WORLD" then
+    C_Timer.After(0, checking)
+    C_Timer.After(8, ns.guard("screens", auto))
+  elseif e == "DISPLAY_SIZE_CHANGED" then
+    C_Timer.After(1.5, ns.guard("screens", auto))
+  end
 end)

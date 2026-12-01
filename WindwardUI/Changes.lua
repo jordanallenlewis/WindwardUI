@@ -1,6 +1,20 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "2.0.0", "December 1, 2026", {
+    "Built anew inside: one list of everything on the screen, one place that decides what is visible, one that decides where it is, and one that checks the result.",
+    "Rest: in an inn or a city, buffs and what is for a fight fade away while nothing is going on. A target to fight, a spell, a held trigger, the mouse, or losing health brings it all back at once. Part of Autopilot.",
+    "The XP bar: Better Forever XP, the best-looking one we tried, is placed and sized for your screen. EllesmereUI's is used without it.",
+    "A first login asks one question, and one press sets everything up. Other characters follow.",
+    "Autopilot picks an interface size that can be read on screens with few lines, as far as everything fits.",
+    "The button to press shows with a keyboard too: the interact key, over whoever it is for.",
+    "32:9 screens: everything within comfortable view. Frames of other addons that appear while you play are arranged around.",
+    "What you placed by hand goes first. Chat and minimap make way for action bars and other frames.",
+    "Autopilot: loots everything, compares new items with what you wear, and F talks, loots and opens what is near.",
+    "The quest list and the menu and bag buttons keep to the margin of the screen, also right after a change of screen.",
+    "/windward welcome shows the first question again.",
+    "Press Arrange now once to use the new layout.",
+  } },
   { "1.3.1", "December 1, 2026", {
     "Shortest Path's arrow and compass go right under your buffs and debuffs, and follow as rows come and go. They no longer push the buffs down.",
     "Every distance is a share of the screen or measured from what is there, at any resolution and interface size.",

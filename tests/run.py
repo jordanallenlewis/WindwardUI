@@ -90,7 +90,7 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt"):
+        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "rest"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
     L, g, ns = start("guard")
@@ -107,6 +107,7 @@ OLD = {
     "1.2.0": '{ schema = 2, opt = { windows = true, padbags = true, route = true }, starter = { state = "on", left = { Questie = true }, done = {}, was = {}, opt = {}, addons = {}, cvars = {} } }',
     "1.3.0": '{ schema = 2, opt = { prompt = true, room = false }, starter = { state = "on", left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 2 } }',
     "1.3.1": '{ schema = 2, opt = { el_arrow = false }, want = { arrow = { 1, 2, 0, 90 } } }',
+    "2.0.0": '{ schema = 2, opt = { rest = true, wide = false }, screens = { ["1280x800"] = { auto = 0.7 } }, sized = "1280x800", sizeWas = 1, welcome = "done", starter = { state = "on", who = "Player-91-1", chat = true, left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 3 } }',
 }
 ODD = {
     "from the future": "{ schema = 99, opt = { layout = true }, something = { 1 }, screens = {} }",
@@ -156,7 +157,7 @@ def autopilot():
       function GetCVar() return "1" end
     """)
     check(ns.starterApply() is True, "autopilot does not start")
-    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "prompt", "room", "padbags")), "autopilot: an extra is off")
+    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "prompt", "room", "rest", "padbags")), "autopilot: an extra is off")
     check(g.HAVE["Questie"] and not g.HAVE["EllesmereUIMinimap"], "autopilot: addons")
     check(g.HAVE["Baganator"] and not g.HAVE["EllesmereUIBags"], "autopilot: controller bags")
     g.fire("PLAYER_LOGOUT")
@@ -204,7 +205,7 @@ def autopilot():
     g.fire("PLAYER_LOGOUT")
     addons = g.EllesmereUIDB.profiles.A.addons
     check(addons.EllesmereUINameplates.friendlyNPCNameSize == 17 and addons.EllesmereUIChat.chat.bgAlpha == 1, "autopilot: later settings")
-    check(g.WindwardUIDB.starter.done.EllesmereUI == 2 and g.WindwardUIDB.starter.cvarRev == 2, "autopilot: not noted as done")
+    check(g.WindwardUIDB.starter.done.EllesmereUI == 2 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
     L, g, ns = start("chat")
     ns.toggleChat(); g.tick()
     check(ns.chatHidden() is True, "chat not hidden")
@@ -256,6 +257,7 @@ def codes():
 # ---- the solver
 L0 = lupa.LuaRuntime(unpack_returned_tuples=True)
 NS0 = L0.table()
+L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Catalog.lua"), NS0)
 L0.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Place.lua"), NS0)
 T = L0.table_from
 SIZE = dict(xp=[851, 15], rep=[851, 15], chat=[495, 217], dm1=[300, 200], dm2=[300, 200], tip=[280, 165], buffs=[439, 129], debuffs=[295, 76],
@@ -265,24 +267,29 @@ PLACED = ["dm1", "dm2", "tip", "buffs", "debuffs", "queue", "durability", "boss"
 COMES_AND_GOES = {"party", "alerts", "speech", "tip"}  # may cover what is under them when there is no room
 
 
-def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=None, k=1):
+def solved(W, H, M, pad, middle, obs=(), keep=None, want=None, have=None, shown=None, k=1, wide=False, raw=False):
     C = W / 2
     s = {n: T(v) for n, v in SIZE.items() if have is None or n in have}
     s["mm"], s["mmMove"], s["mmInset"] = T([W - 270 * k, H - 330 * k, 250 * k, 310 * k]), True, 27 * k
     s["auraMiddle"] = middle or None
-    s["cluster"] = T([C - 113 * k, 266 * k, 226 * k, 225 * k])
-    s["units"] = T({"target": T([C + 139 * k, 350 * k, 278 * k, 120 * k]), "player": T([C - 417 * k, 350 * k, 278 * k, 120 * k])})
+    Y = H / 2 - 600 * k  # these hang from the middle of the screen
+    s["cluster"] = T([C - 113 * k, 266 * k + Y, 226 * k, 225 * k])
+    s["units"] = T({"target": T([C + 139 * k, 350 * k + Y, 278 * k, 120 * k]), "player": T([C - 417 * k, 350 * k + Y, 278 * k, 120 * k])})
     s["dmShown"] = s["groupShown"] = True
+    s["wide"] = wide or None
     s["obs"] = T([T(list(o)) for o in obs])
     if pad:
         s["ring"] = T(dict(w=656 * k, h=202 * k, low=-47 * k, high=123 * k, half=174 * k))
         s["quest"], s["questUnder"] = T([270 * k, 170 * k]), True
     else:
         s.pop("rolls", None)
-        s["quest"] = T([W - 316, 425, 260, 400])
+        s["quest"] = T([W - 316, H - 775, 260, 400])
     if shown:
         s["shown"] = T(shown)
-    o = NS0.solve(W, H, M, T(s), keep, want)
+    s = T(s)
+    o = NS0.solve(W, H, M, s, keep, want)
+    if raw:
+        return s, o
     return {k: [v[i] for i in (1, 2, 3, 4)] for k, v in o.items() if not isinstance(v, (int, float)) and k != "bars"}
 
 
@@ -309,6 +316,83 @@ def sound(name, W, H, M, r, strict):
             check(ox <= 1 or oy <= spare, f"{name}: {a} on {b}")
 
 
+# ---- who decides what is visible
+def visible():
+    L = runtime()
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Sense.lua"))
+    f = L.execute("""
+      local f = { a = 0.8 }
+      function f:GetAlpha() return self.a end
+      function f:SetAlpha(v) self.a = v end
+      function f:GetName() return "X" end
+      return f
+    """)
+    st = ns.stage
+    st.vote(f, "window", 0)
+    check(f.a == 0, "stage: not out of sight")
+    f.SetAlpha(f, 0.5)  # its addon wants something else meanwhile
+    check(f.a == 0 and st.own(f) == 0.5, "stage: its addon got through, or was not heard")
+    st.vote(f, "rest", 0)
+    st.vote(f, "window", None)
+    check(f.a == 0 and st.any("rest") and not st.any("window"), "stage: one reason gone, another still there")
+    st.vote(f, "rest", None, 0.2)
+    for _ in range(3):
+        st.turn(0.05)
+        check(0 < f.a < 0.5, f"stage: no fade back, {f.a}")
+    st.turn(0.05); st.turn(0.05)
+    check(abs(f.a - 0.5) < 1e-6 and not st.has(f, "rest"), f"stage: not given back, {f.a}")
+    st.vote(f, "rest", 0, 1.0)
+    st.turn(0.5)
+    check(abs(f.a - 0.25) < 1e-6, f"stage: half way is {f.a}")
+    st.clear("rest")
+    check(abs(f.a - 0.5) < 1e-6, "stage: not back at once")
+    # a secret can only be kept and given back
+    L.execute("SECRET = setmetatable({}, { __index = function() error('compared') end }); function issecretvalue(v) return v == SECRET end")
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Sense.lua"))
+    g = L.execute("local f = { a = SECRET } function f:GetAlpha() return self.a end function f:SetAlpha(v) self.a = v end function f:GetName() return 'Y' end return f")
+    ns.stage.vote(g, "rest", 0, 1.2)
+    check(g.a == 0, "stage: a secret is not out of sight at once")
+    ns.stage.vote(g, "rest", None, 0.2)
+    check(L.eval("function(v) return v == SECRET end")(g.a), "stage: a secret is not given back")
+    # an EllesmereUI bar is never in between
+    e = L.execute("local f = { a = 1 } function f:GetAlpha() return self.a end function f:SetAlpha(v) self.a = v end function f:GetName() return 'ERB_Health' end return f")
+    ns.stage.vote(e, "rest", 0, 1.2)
+    check(e.a == 0, "stage: a bar whose addon reads it back is in between")
+
+    # calm or not
+    T = L.table_from
+    calm = lambda seq: [bool(ns.calm(T(f), mem, t)) for mem in [L.table()] for t, f in seq]
+    R = {"resting": True}
+    check(calm([(0, R)]) == [True], "calm: not from the start in an inn")
+    check(calm([(0, {}), (10, R), (13, R), (14.5, R)]) == [False, False, False, True], "calm: too soon on entering")
+    check(calm([(0, R), (1, {**R, "combat": True}), (4, R), (5.5, R)]) == [True, False, False, True], "calm: combat")
+    check(calm([(0, R), (1, {})]) == [True, False], "calm: outside")
+    for k in ("hostile", "busy", "held"):
+        check(calm([(0, R), (1, {**R, k: True}), (3, R), (6, R)]) == [True, False, False, True], "calm: " + k)
+    def gone(**f):
+        t = ns.resting(T({"resting": True, "level": 20, **f}), L.table(), 100)
+        return {k for k, v in t.items() if v}
+    ALL = {"buffs", "debuffs", "bars", "meters", "units", "target", "buttons"}
+    check(gone() == ALL, f"rest: {gone()}")
+    check(gone(debuff=True) == ALL - {"debuffs"} and gone(expiring=True) == ALL - {"buffs"}, "rest: effects")
+    check(gone(healthAt=97) == ALL - {"units"} and gone(healthAt=50) == ALL, "rest: health")
+    check(gone(target=True) == ALL - {"target"} and gone(level=3) == ALL - {"buttons"}, "rest: target, level")
+    check(gone(soft=True) == ALL - {"buttons"} and gone(soft=True, prompt=True) == ALL, "rest: someone to talk to")
+    check(gone(combat=True) == set(), "rest: combat")
+    for k in ALL:
+        check(ns.catalog.REST[k] is not None, "rest: no group " + k)
+    for n in ("MicroMenuContainer", "BagsBar", "Minimap", "MinimapCluster", "ObjectiveTrackerFrame"):
+        for k, grp in ns.catalog.REST.items():
+            names = list((grp.names or L.table()).values())
+            check(n not in names and not ns.catalog.like(n, grp.like), f"rest: {n} is in {k}")
+
+
+def clashes(W, H, M, pad):
+    """what is on something else, with what a player on their own has"""
+    s, o = solved(W, H, M, pad, True, have=set(SIZE) - {"boss", "group", "rolls", "speech", "tip", "focus", "dm2"}, raw=True)
+    return list(NS0.clashes(W, H, M, s, o).values())
+
+
 SCREENS = {"4:3": 1600, "3:2": 1800, "16:10": 1920, "16:9": 2133, "18:9": 2400, "19.5:9": 2600, "21:9": 2800, "32:9": 4267}
 
 
@@ -324,6 +408,42 @@ def solver():
                 check(solved(W, 1200, 20, pad, middle) == r, name + ": not the same twice")
                 kept = solved(W, 1200, 20, pad, middle, keep=T({k: T(v) for k, v in r.items()}))
                 check(kept == r, name + ": a kept layout moved")
+    # the screens people have (Steam, October 2026), and small ones: at the size that can be read there
+    for (pw, ph) in ((1920, 1080), (2560, 1440), (2560, 1600), (3840, 2160), (3440, 1440), (1920, 1200), (1366, 768), (1280, 800), (1280, 720), (5120, 1440)):
+        for pad in (True, False):
+            def at(v):
+                H = 768 / v
+                return H * pw / ph, H
+            def clean(v):
+                W, H = at(v)
+                return not clashes(W, H, 20, pad)
+            v = NS0.legible(ph, clean)
+            check(0.64 <= v <= 1 and (v > 0.64) <= (ph < 1080), f"{pw}x{ph}: size {v}")
+            for M in (0, 20, 60):
+                W, H = at(v if M == 20 else 0.64)
+                c = clashes(W, H, M, pad)
+                check(not c, f"{pw}x{ph} {'pad' if pad else 'kbm'} margin {M}: {c}")
+    # what stands on the edge stays within the margin, however far out another screen left it
+    for W, H in ((2133, 1200), (1600, 1200), (2867, 1200), (4267, 1200)):
+        for x, y in ((2608, 502), (-900, -50), (W - 260, 2), (500, 5000)):
+            nx, ny = NS0.inside(x, y, 260, 400, W, H, 20, 20)
+            check(20 <= nx <= W - 280 and 20 <= ny <= H - 420, f"edge: {x},{y} on {W}: {nx},{ny}")
+    check(NS0.inside(300, 300, 260, 400, 2133, 1200, 20, 20) == (300, 300), "edge: moved without need")
+    check(NS0.along("TOPLEFT") == (0, 1) and NS0.along("BOTTOM") == (0.5, 0) and NS0.along("CENTER") == (0.5, 0.5), "edge: anchors")
+    # 32:9: within view
+    r = solved(4267, 1200, 20, True, True, wide=True)
+    for k, (x, y, w, h) in r.items():
+        check(x >= 4267 / 2 - 1441 and x + w <= 4267 / 2 + 1441, f"32:9: {k} out of view")
+    # action bars on the edge: chat and minimap make way
+    for obs in ([(0, 0, 900, 90)], [(0, 0, 400, 300)], [(2133 - 300, 1200 - 300, 300, 300)]):
+        r = solved(2133, 1200, 20, False, True, obs=obs)
+        for k in ("chat", "mm"):
+            x, y, w, h = r[k]
+            for o in obs:
+                check(min(x + w, o[0] + o[2]) <= max(x, o[0]) + 1 or min(y + h, o[1] + o[3]) <= max(y, o[1]) + 28, f"{k} on an action bar")
+    # what was placed by hand is where it was put
+    r = solved(2133, 1200, 20, True, True, want=T({"speech": T([0, 1, 40, 100]), "rolls": T([2, 1, 60, -80])}))
+    check(abs(r["speech"][0] - 40) < 1 and abs(r["speech"][1] - (600 - 155 / 2 + 100)) < 1, f"speech by hand: {r['speech']}")
     # the arrow hangs right under the icons there are; the buffs are where they are without it
     for shape, W in SCREENS.items():
         base = solved(W, 1200, 20, True, True, have=set(SIZE) - {"arrow"})
@@ -373,7 +493,7 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, fonts, settings, autopilot, codes, solver):
+for part in (package, whole, fonts, settings, autopilot, codes, visible, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

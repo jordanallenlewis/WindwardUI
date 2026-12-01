@@ -1,5 +1,5 @@
--- With a controller: what the X button does right now, over whoever or whatever it does it to. And, while LB and RB are
--- held, what the other buttons do then. The game's own order decides (its interact button), it is only shown here.
+-- What the interact button (X on a controller, or its key) does right now, over whoever or whatever it does it to. And,
+-- with a controller, while LB and RB are held, what the other buttons do then. The game's own order decides (its interact button), it is only shown here.
 local ADDON, ns = ...
 local livePad = ns.livePad
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
@@ -73,7 +73,7 @@ grow:SetScaleTo(1.06, 1.06)
 grow:SetDuration(0.7)
 grow:SetSmoothing("IN_OUT")
 
-local function modified() return GamepadMode and GamepadMode.IsHUDBindingModifierDown and GamepadMode.IsHUDBindingModifierDown() or false end
+local modified = ns.modifier
 local function ask(fn, ...) return fn and fn(...) or false end
 local function look()
   local m = GamepadMode and GamepadMode.FrameControlsManager
@@ -130,11 +130,23 @@ local function sideOf(p)
   return ok and best or 1
 end
 local shownFor, shownSide
+-- the key that does it, as short as the game writes it
+local function key()
+  local k = GetBindingKey and GetBindingKey("INTERACTTARGET")
+  return k and not k:find("^PAD") and (GetBindingText and GetBindingText(k, "KEY_", true) or k) or nil
+end
+function ns.promptOn() return ns.on("prompt") and (livePad() or key() ~= nil) or false end
 local function draw()
-  local on = livePad() and ns.on("prompt")
+  local pad, k = livePad(), nil
+  local on = ns.on("prompt")
+  if on and not pad then
+    k = key()
+    on = k ~= nil
+  end
   plates(on)
   local what, unit, near
   if on then what, unit, near = ns.promptFor(look()) end
+  if what == "Attack" and not pad then what = nil end
   if not (what and near) then -- too far: the press would do something else
     if pill:IsShown() then
       pulse:Stop()
@@ -160,9 +172,10 @@ local function draw()
     word:SetText(what)
     pill:SetWidth(52 + word:GetStringWidth() + 20)
   end
-  local ok, alt = icon(btn, "PAD3")
+  local ok, alt
+  if pad then ok, alt = icon(btn, "PAD3") end
   btn:SetShown(ok or false)
-  letter:SetText(ok and "" or alt or "X")
+  letter:SetText(ok and "" or alt or k or "X")
   if not pill:IsShown() then
     pill:Show()
     pulse:Play()

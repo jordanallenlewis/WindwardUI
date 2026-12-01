@@ -103,12 +103,7 @@ end
 -------------------------------------------------------------------------------
 local HOLD = 0.45
 local press = 0
--- Whether a button is down now: the release of a press that did something in the game does not reach an addon.
-local function isDown(b)
-  local s = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState(C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID())
-  local i = s and C_GamePad.ButtonBindingToIndex and C_GamePad.ButtonBindingToIndex(b)
-  return i and type(s.buttons) == "table" and s.buttons[i + 1] == true or false
-end
+local isDown = ns.padDown
 local lastWindow = 0
 C_Timer.NewTicker(0.1, ns.guard("buttons", function() if inWindow() then lastWindow = GetTime() end end))
 -- what a button does when it is held down alone, outside of windows (and not the press that closed one). Counted frame

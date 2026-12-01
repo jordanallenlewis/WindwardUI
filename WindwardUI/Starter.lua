@@ -23,12 +23,13 @@ ns.STARTER_ADDONS = {
     "SpokenQuestsAudioHorde", "SpokenPlacesAudio", "SpokenReadablesAudio", "SpokenBossesAudio" } },
   { "DialogueUI", "Dialogue UI", "Quest text as a page to read.", "dialogueui" },
   { "Baganator", "Baganator", "Bags made for the controller.", "baganator", nil, true }, -- only with the controller interface
+  { "BetterForeverXP", "Better Forever XP", "A slim, good-looking XP bar.", "better-forever-xp" },
   { "Leatrix_Plus", "Leatrix Plus", "Sells junk, repairs, loots faster.", "leatrix-plus" },
 }
 -- two addons for one job: the second steps aside for the first
 local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
   { "EllesmereUI", "EllesmereUIMythicTimer" } }
-local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room" }
+local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room", "rest" }
 local CVARS = {
   { "cameraDistanceMaxZoomFactor", "2.6" }, { "cameraZoomSpeed", "20" }, { "showTimestamps", "%I:%M " },
   { "nameplateShowEnemies", "1" }, { "nameplateShowFriendlyPlayers", "1" }, { "nameplateShowOnlyNameForFriendlyPlayerUnits", "1" },
@@ -36,8 +37,10 @@ local CVARS = {
   { "GamepadShowPersistentInputLegend", "0" },
   -- the names of other players' pets stand in the world, as large as they are near
   { "UnitNameFriendlyPetName", "0", 2 }, { "UnitNameFriendlyMinionName", "0", 2 }, { "UnitNameFriendlyGuardianName", "0", 2 },
+  -- for a first character: everything is looted, new things are compared with what is worn, the interact key finds what is near
+  { "autoLootDefault", "1", 3 }, { "alwaysCompareItems", "1", 3 }, { "autoQuestWatch", "1", 3 },
 }
-local CVAR_REV = 2
+local CVAR_REV = 3
 
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
@@ -81,6 +84,7 @@ for k, v in pairs({ autoplay = true, autoplaySubzones = true, autoplayExplored =
   set("Spoken", s, { "profiles", "*", "Modules", "Places", k }, v)
 end
 for k, v in pairs({ autoplay = true, readWholeBook = true }) do set("Spoken", s, { "profiles", "*", "Modules", "Readables", k }, v) end
+set("BetterForeverXP", "BetterForeverXPDB", { "locked" }, true, true)
 set("Baganator", "BAGANATOR_CONFIG", { "Profiles", "*", "bag_icon_size" }, 46)
 -- EllesmereUI: the profile in use. Bars make room for the game's own controller bars; what matters in a fight shows in a fight.
 local E, EV, A = "EllesmereUI", "EllesmereUIDB", "@profile"
@@ -157,12 +161,14 @@ function ns.starterWrite()
   st.was = type(st.was) == "table" and st.was or {}
   st.done = type(st.done) == "table" and st.done or {}
   local ready = {}
+  -- a size of the player's own in EllesmereUI stands
+  local sized = type(_G.EllesmereUIDB) == "table" and _G.EllesmereUIDB.ppUIScaleAuto == false
   for _, w in ipairs(W) do
     local addon, var, path, value, new, rev = unpack(w, 1, 6)
     if st.left[addon] and ready[addon] == nil then
       ready[addon] = C_AddOns.IsAddOnLoaded(addon) and type(_G[var]) == "table" or false
     end
-    if ready[addon] and rev > had(st, addon) then
+    if ready[addon] and rev > had(st, addon) and not (sized and path[1]:find("^ppUIScale")) then
       each(_G[var], path, 1, {}, new, function(t, k, keys)
         local id = var
         for n = 1, #path do id = id .. "\2" .. tostring(keys[n]) end
@@ -229,6 +235,34 @@ local function cvars(st, since)
   st.cvarRev = CVAR_REV
 end
 
+-- a key for what is near, on the keyboard: the first one that is free, or F where it is still the game's "assist target"
+local function interact(st)
+  if st.use ~= nil or InCombatLockdown() or not (GetBindingKey and SetBinding and SaveBindings and GetCurrentBindingSet) then return end
+  st.use, st.key = false, nil
+  if not GetBindingKey("INTERACTTARGET") then
+    local pick
+    for _, k in ipairs({ "F", "G", "H", "T", "V" }) do
+      if (GetBindingAction(k) or "") == "" then pick = k break end
+    end
+    if not pick and GetBindingAction("F") == "ASSISTTARGET" then pick = "F" end
+    local old = pick and GetBindingAction(pick) or ""
+    if pick and SetBinding(pick, "INTERACTTARGET") then
+      SaveBindings(GetCurrentBindingSet())
+      st.use = { pick, old }
+      print("|cff7cf29aWindwardUI|r " .. pick .. " now talks, loots and opens what is near.")
+    end
+  end
+  local c, now = "SoftTargetInteract", C_CVar.GetCVar("SoftTargetInteract")
+  if GetBindingKey("INTERACTTARGET") then
+    if now and now ~= "3" then
+      if st.cvars[c] == nil then st.cvars[c] = now end
+      pcall(SetCVar, c, "3")
+    end
+  elseif now == "3" and st.cvars[c] then
+    pcall(SetCVar, c, st.cvars[c])
+  end
+end
+
 -- what came later: an addon installed since, an extra of a newer version
 function ns.starterKeep()
   local st = WindwardUIDB.starter
@@ -236,11 +270,22 @@ function ns.starterKeep()
   for _, k in ipairs({ "left", "done", "opt", "cvars" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
   local rev = tonumber(st.cvarRev) or 1
   if rev < CVAR_REV and not InCombatLockdown() then cvars(st, rev) end
+  interact(st)
   for _, k in ipairs(EXTRAS) do
     if st.opt[k] == nil then
       st.opt[k] = ns.on(k)
       ns.set(k, true)
+      ns.starterNew = ns.starterNew or {}
+      table.insert(ns.starterNew, k)
     end
+  end
+  -- another character of the account: its chat as on the first
+  if st.chat and type(WindwardUICharDB) == "table" and not WindwardUICharDB.tabs and st.who and st.who ~= UnitGUID("player") then
+    WindwardUICharDB.tabs = true
+    C_Timer.After(6, function()
+      if InCombatLockdown() or not ns.starterStockChat() then return end
+      WindwardUICharDB.tabsMade = pcall(ns.starterChatTabs) or nil
+    end)
   end
   for _, a in ipairs(ns.STARTER_ADDONS) do
     if had(st, a[1]) < (REV[a[1]] or 1) and C_AddOns.IsAddOnLoaded(a[1]) then st.left[a[1]] = true end
@@ -285,6 +330,8 @@ local function chatTabs()
   if FCF_SelectDockFrame then FCF_SelectDockFrame(ChatFrame1) end
 end
 
+ns.starterStockChat, ns.starterChatTabs = stockChat, chatTabs
+
 -- the one press. Ends with a reload the player makes.
 function ns.starterApply()
   if InCombatLockdown() then return false end
@@ -294,6 +341,7 @@ function ns.starterApply()
   st.state, st.left, st.done = "on", {}, {}
   db.starter = st
   local me = UnitGUID("player")
+  st.who = st.who or me -- addons are on or off per character
   local function state(id, on)
     if not installed(id) then return end
     local was = C_AddOns.GetAddOnEnableState(id, me) > 0
@@ -314,6 +362,7 @@ function ns.starterApply()
   end
   ns.padAddons(ns.livePad())
   cvars(st, 0)
+  interact(st)
   if not st.chat and stockChat() then
     st.chat = true
     local ok, err = pcall(chatTabs)
@@ -325,7 +374,8 @@ end
 function ns.starterUndo()
   if InCombatLockdown() or not ns.starterOn() then return false end
   local st = WindwardUIDB.starter
-  local me = UnitGUID("player")
+  local me = st.who or UnitGUID("player")
+  local here = me == UnitGUID("player")
   if st.opt and st.opt.padbags == false then ns.setPadBags(false) end
   for id, was in pairs(st.addons or {}) do
     if installed(id) then if was then C_AddOns.EnableAddOn(id, me) else C_AddOns.DisableAddOn(id, me) end end
@@ -333,8 +383,14 @@ function ns.starterUndo()
   C_AddOns.SaveAddOns()
   for k, v in pairs(st.opt or {}) do ns.set(k, v) end
   for k, v in pairs(st.cvars or {}) do pcall(SetCVar, k, v) end
-  if st.chat then pcall(FCF_ResetChatWindows) end
-  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done, st.cvarRev = "undo", nil, nil, nil, nil, nil, nil, nil
+  if type(st.use) == "table" and GetBindingAction(st.use[1]) == "INTERACTTARGET" then
+    if st.use[2] == "" then SetBinding(st.use[1]) else SetBinding(st.use[1], st.use[2]) end
+    SaveBindings(GetCurrentBindingSet())
+  end
+  if st.chat and here or WindwardUICharDB and WindwardUICharDB.tabsMade then pcall(FCF_ResetChatWindows) end
+  if WindwardUICharDB then WindwardUICharDB.tabs, WindwardUICharDB.tabsMade = nil, nil end
+  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done, st.cvarRev, st.who, st.use = "undo", nil, nil, nil, nil, nil, nil, nil, nil, nil
+  ns.unsize()
   return true
 end
 

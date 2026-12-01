@@ -1,4 +1,4 @@
--- The XP bar along the top edge of the screen and, with a controller, only the focused quest on the right.
+-- With a controller, only the focused quest on the right.
 -- The quest list stays tracked as it is: Blizzard's tracker is only hidden (through EllesmereUI's own hook for that)
 -- and comes back with the keyboard interface, or while the HUD is being inspected with the controller.
 local _, ns = ...
@@ -141,7 +141,7 @@ end
 -- the full tracker and the route list: out of sight in controller mode
 -- LB + RB + Up puts the controller on the tracker: from when both are held its buttons must work, and it must be seen
 -- for as long as the controller is on it.
-local suppressed, dimmed
+local suppressed
 local function inUse()
   local hud, m = _G.GamepadHudMode, GamepadMode and GamepadMode.FrameControlsManager
   if hud and hud.IsShown and hud:IsShown() then return true end
@@ -150,7 +150,10 @@ end
 local function held() return GamepadMode and GamepadMode.IsHUDBindingModifierDown and GamepadMode.IsHUDBindingModifierDown() end
 function ns.trackerInUse() return livePad() and ns.on("focus") and inUse() or false end
 local function hideLists()
-  if not ns.on("focus") then return end
+  if not ns.on("focus") then
+    ns.stage.clear("focus")
+    return
+  end
   local pad = livePad()
   local want = pad and not inUse() or false
   local off = want and not held()
@@ -158,62 +161,24 @@ local function hideLists()
     suppressed = off
     _G._EQT_SetSuppressed("WindwardUI", off)
   end
-  local t = ObjectiveTrackerFrame
-  if t and want and t:GetAlpha() > 0 then
-    t:SetAlpha(0)
-    dimmed = true
-  elseif t and dimmed and not want then
-    t:SetAlpha(1)
-    dimmed = nil
+  for _, n in ipairs({ "ObjectiveTrackerFrame", "EllesmereUIQTBackground", "ForeverTrackerCompanion" }) do
+    local f = _G[n]
+    if f then ns.stage.vote(f, "focus", (want or pad and n == "ForeverTrackerCompanion") and 0 or nil) end
   end
-  local back = _G.EllesmereUIQTBackground
-  if back and pad and back:GetAlpha() ~= (want and 0 or 1) then back:SetAlpha(want and 0 or 1) end
-  local route = _G.ForeverTrackerCompanion
-  if route and pad and route:GetAlpha() > 0 then route:SetAlpha(0) end
-  panel:SetAlpha(want and 1 or 0)
+  ns.stage.vote(panel, "focus", not want and 0 or nil)
   local id = pad and focused()
   if id ~= ns.shownQuest then ns.shownQuest = id; redraw() end
 end
 
--- XP bar on the top edge (a reputation bar, if shown, right under it). EllesmereUI's saved position is untouched.
-local placing
-local function topBar(f, above)
-  if not f then return end
-  placing = true
-  f:ClearAllPoints()
-  if above then f:SetPoint("TOP", above, "BOTTOM", 0, -1) else f:SetPoint("TOP", UIParent, "TOP", 0, 0) end
-  placing = nil
-end
-local function bars()
-  if not ns.on("xptop") then return end
-  local xp, rep = _G.EllesmereEAB_XPBar, _G.EllesmereEAB_RepBar
-  for _, f in ipairs({ xp or false, rep or false }) do
-    if f and not f.windwardHook then
-      f.windwardHook = true
-      hooksecurefunc(f, "SetPoint", function()
-        if not placing and not (EllesmereUI and EllesmereUI._unlockActive) then
-          topBar(f, f == rep and xp and xp:IsShown() and xp or nil)
-        end
-      end)
-    end
-  end
-  topBar(xp)
-  topBar(rep, xp and xp:IsShown() and xp or nil)
-end
-
-local topBars = ns.guard("top bars", bars)
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED",
   "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do ev:RegisterEvent(e) end
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_ENTERING_WORLD" or e == "DISPLAY_SIZE_CHANGED" or e == "UI_SCALE_CHANGED" then
-    topBars()
-    for _, t in ipairs({ 0, 0.2, 0.6, 1.5 }) do C_Timer.After(t, function() topBars(); redraw() end) end
+    for _, t in ipairs({ 0, 0.2, 0.6, 1.5 }) do C_Timer.After(t, redraw) end
     C_Timer.After(4, function()
-      topBars(); redraw()
-      local xp = _G.EllesmereEAB_XPBar
-      plog(("focus quest %s panel %s; xp top %s"):format(tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(panel:IsShown()),
-        tostring(xp and xp:GetTop())))
+      redraw()
+      plog(("focus quest %s panel %s"):format(tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(panel:IsShown())))
     end)
   else
     redraw()

@@ -58,14 +58,16 @@ end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
 local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false,
-  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, room = true }
+  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, rest = false, room = true, wide = true }
 local LABEL = {
-  layout = "arrange the interface for this screen", xptop = "EllesmereUI XP bar on the top edge",
+  layout = "arrange the interface for this screen", xptop = "XP bar along the top edge",
   focus = "with a controller, show only the focused quest",
   fonts = "your own fonts for the game's text",
   windows = "with a controller, larger shop, bank, mail and bag windows", padbags = "with a controller, Baganator's bags",
   sheathe = "with a controller, holding X sheathes or draws the weapon",
-  prompt = "with a controller, the button to press over whoever or whatever it is for",
+  prompt = "the button to press over whoever or whatever it is for",
+  rest = "in inns and cities, buffs and what is for a fight fade away while nothing is going on",
+  wide = "on very wide screens, everything within comfortable view",
   room = "what a window would cover steps out of sight",
   route = "with a controller, Shortest Path's route on OpenMap's map",
   chatkey = "with a controller, holding B hides or shows the chat",
@@ -83,6 +85,7 @@ function ns.set(key, v)
   WindwardUIDB.opt[key] = v
 end
 
+local LIVE = { rest = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true } -- at once, no reload
 local PAGES = { home = "home", autopilot = "autopilot", starter = "autopilot", options = "layout", screens = "screens", elements = "elements", controller = "controller",
   companions = "companions", share = "share", fonts = "fonts", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
@@ -95,7 +98,9 @@ SlashCmdList.WINDWARDUI = function(msg)
     local v
     if arg == "on" then v = true elseif arg == "off" then v = false else v = not ns.on(cmd) end
     ns.set(cmd, v)
-    print(("WindwardUI: %s %s. Type /reload to apply."):format(LABEL[cmd], v and "on" or "off"))
+    print(("WindwardUI: %s: %s.%s"):format(LABEL[cmd], v and "on" or "off", LIVE[cmd] and "" or " Type /reload to apply."))
+  elseif cmd == "welcome" and ns.welcome then
+    C_Timer.After(0.2, ns.welcome)
   elseif cmd == "margin" and tonumber(arg) then
     ns.setMargin(math.max(0, math.min(120, tonumber(arg))))
     print("WindwardUI: screen margin " .. ns.margin() .. " on " .. ns.screenKey())
