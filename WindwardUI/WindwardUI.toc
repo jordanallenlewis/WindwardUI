@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: WindwardUI
+## Notes: A clean interface that arranges itself for any screen, aspect ratio and device, around your other addons. /windward
+## Author: jordanallenlewis
+## Version: 1.0.0
+## X-License: MIT
+## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever
+## SavedVariables: WindwardUIDB
+## SavedVariablesPerCharacter: WindwardUICharDB
+Core.lua
+Controller.lua
+Map.lua
+Layout.lua
+Focus.lua
+Place.lua
