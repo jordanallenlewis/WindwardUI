@@ -1,42 +1,65 @@
-# WindwardUI
+<p align="center"><img src="docs/hero.png" alt="WindwardUI: change screens, not settings"></p>
 
-A World of Warcraft Forever addon for people who play on more than one screen: a desk monitor, a TV, a tablet stream, a handheld. It arranges the interface for whatever screen the game is on, around the other addons you run, and does it again when the screen changes.
+**Change screens, not settings.** WindwardUI is a World of Warcraft Forever addon that arranges, scales and spaces your interface for the screen you are on. Ultrawide monitor, 4K TV, laptop, tablet stream or handheld: the same interface, in place, every time.
+
+![The same interface on four aspect ratios](docs/shapes.png)
 
 ## What it does
 
-- **Arranges itself.** Positions come from the current screen size and aspect ratio, not from fixed coordinates. Buffs, debuffs, boss frames, group frames, damage meters, tooltip, loot rolls, alerts and error text each get a free spot.
-- **Works around other addons.** Frames it does not know are treated as occupied space. It never moves them. Frames from EllesmereUI and OpenMap Minimap that run off the screen are pulled back on.
-- **Leaves your settings alone.** It does not write to other addons' saved positions or to Edit Mode. Turn it off and everything is back where you had it after a `/reload`.
-- **Keyboard and controller.** The layout runs in both. With the game's controller interface it also sets the ability ring on the bottom edge, shows only the focused quest on the right, and makes the map button open the full-screen map with a cursor.
+- **Arranges itself.** Positions come from the screen's size and aspect ratio, not from saved coordinates. Buffs, boss frames, raid frames, damage meters, minimap, tooltip, loot rolls and alerts each get a free place, with the same margin on every side.
+- **Remembers every screen.** Each resolution keeps its own margin, interface size and layout, and gets it back when the game is on that screen again. Made for one PC that streams to many devices with Moonlight, Sunshine or Steam Link.
+- **Works around your other addons.** It knows EllesmereUI, OpenMap Minimap, Spoken and Shortest Path Forever, and the default interface. Frames it does not know are treated as occupied space.
+- **Share a layout as a code.** One short line of text. Whoever pastes it gets your layout, fitted to their screen.
+- **Leaves your settings alone.** Nothing is written to other addons' saved positions or to Edit Mode. Turn it off, reload, and everything is back where you had it.
+- **Survives updates.** Your layout stays as it is when the addon is updated, and a copy of your settings is made before they change.
+
+Out of the box it only arranges. Everything below is an extra, off until you turn it on:
+
+- EllesmereUI's XP bar on the top edge
+- With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
+- Follow the device in use: switch between the keyboard and controller interface by picking one up
+
+## The options window
+
+`/windward`, the game menu, the addon list, or a key of your choice. For mouse and controller.
+
+| | |
+| --- | --- |
+| ![Home](docs/home.png) | ![Screens](docs/screens.png) |
+| ![Layout](docs/layout.png) | ![Elements](docs/elements.png) |
+| ![Share](docs/share.png) | ![Companions](docs/companions.png) |
 
 ## Install
 
-Download the zip from [Releases](https://github.com/jordanallenlewis/WindwardUI/releases) and put the `WindwardUI` folder in `World of Warcraft\_forever_\Interface\AddOns`.
-
-No other addon is required. It knows the frames of EllesmereUI, OpenMap Minimap, Spoken and Shortest Path Forever, and the default interface for the rest.
+From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download the zip from [Releases](https://github.com/jordanallenlewis/WindwardUI/releases) and put the `WindwardUI` folder in `World of Warcraft\_forever_\Interface\AddOns`. No other addon is needed.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/windward` | List the options |
-| `/windward layout` | Arranging on or off |
-| `/windward xptop` | EllesmereUI XP bar on the top edge |
-| `/windward focus` | With a controller, only the focused quest |
-| `/windward map` | With a controller, the map button opens the full-screen map |
-| `/windward autopad` | Follow the device in use (off by default; switching reloads the interface, never in combat) |
-| `/windward margin 40` | Distance from the screen edges, for TVs that cut them off |
+| `/windward` | Open the options |
 | `/windward refresh` | Arrange again now |
+| `/windward use <code>` | Use a layout someone shared |
+| `/windward undo` | Back to your layout from before the code |
+| `/windward margin 40` | Distance from the screen edges, for TVs that cut them off |
+| `/windward restore` | Settings from before the last update |
+| `/windward help` | All commands |
 
-Options apply after `/reload`.
+## Streaming to other devices
+
+In Moonlight, choose the native resolution of each device and let the host change the display to it (Sunshine, Apollo and Vibepollo can). The game takes that resolution and WindwardUI takes up the layout it keeps for it. A device seen for the first time is arranged at once and added to the Screens page.
 
 ## Good to know
 
 - Nothing moves in combat. What a fight held back is done when it ends.
 - EllesmereUI's chat and Edit Mode's own unit frames and action bars stay where you put them. The rest is arranged around them.
-- On narrow screens (4:3) with a crowded interface there may not be room for everything. Elements then keep their preferred spot.
-- Tested so far on one 4:3 screen at 2732x2048, with keyboard and controller. Other aspect ratios are checked with the layout arithmetic, not in the game. The layout without EllesmereUI, in raids and beside other full interface addons has had little testing. Reports are welcome.
+- On narrow screens (4:3) with a crowded interface there may not be room for everything. What comes and goes, like the speech panel, then covers as little as possible.
+- Tested in the game on one 4:3 screen at 2732x2048 with a controller. Other aspect ratios are checked by the tests. The default interface without EllesmereUI, raids, and other full interface addons have had little testing in the game. Reports are welcome: `/windward`, Bug report.
+
+## Support
+
+WindwardUI is free. If it saves you an evening of dragging frames, you can [buy me a coffee](https://ko-fi.com/jordanallenlewis).
 
 ## License
 
-MIT
+MIT. The fonts are Geist Serif and Schibsted Grotesk under the SIL Open Font License; the license texts are in `WindwardUI/Media`.

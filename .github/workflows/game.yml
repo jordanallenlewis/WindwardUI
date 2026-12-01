@@ -1,0 +1,44 @@
+name: Game updates
+
+# Once a day: when the game has a new version, mark the addon for it, check it, and release it.
+on:
+  schedule:
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  mark:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.game.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - id: game
+        run: python tools/release.py game
+      - if: steps.game.outputs.changed == 'true'
+        run: |
+          pip install lupa==2.8
+          python tests/run.py
+          git config user.name "Jordan Allen Lewis"
+          git config user.email "42820601+jordanallenlewis@users.noreply.github.com"
+          git commit -am "WindwardUI ${{ steps.game.outputs.version }}: ready for game version ${{ steps.game.outputs.game }}"
+          git push
+      - name: Keep this schedule alive (GitHub pauses it after 60 quiet days)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable game.yml || true
+  release:
+    needs: mark
+    if: needs.mark.outputs.changed == 'true'
+    uses: ./.github/workflows/release.yml
+    secrets:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}

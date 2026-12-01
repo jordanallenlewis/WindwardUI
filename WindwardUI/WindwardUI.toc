@@ -1,16 +1,23 @@
 ## Interface: 16001
 ## Title: WindwardUI
-## Notes: A clean interface that arranges itself for any screen, aspect ratio and device, around your other addons. /windward
+## Notes: Change screens, not settings. Arranges your interface for any screen size and aspect ratio, around your other addons. /windward
 ## Author: jordanallenlewis
-## Version: 1.0.0
+## Version: 1.1.0
 ## X-Curse-Project-ID: 1845112
+## IconTexture: Interface\AddOns\WindwardUI\Media\leaf
+## AddonCompartmentFunc: WindwardUI_Toggle
 ## X-License: MIT
 ## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever
 ## SavedVariables: WindwardUIDB
 ## SavedVariablesPerCharacter: WindwardUICharDB
 Core.lua
+Store.lua
 Controller.lua
 Map.lua
 Layout.lua
 Focus.lua
+Screens.lua
+Share.lua
 Place.lua
+Changes.lua
+Menu.lua

@@ -92,14 +92,14 @@ local function draw()
   end
   panel:Show()
 end
+local drawing = ns.guard("quest display", draw)
 local pending
 local function redraw()
   if pending then return end
   pending = true
   C_Timer.After(0.1, function()
     pending = nil
-    local ok, err = pcall(draw)
-    if not ok then plog("focus ERR " .. tostring(err)) end
+    drawing()
   end)
 end
 
@@ -148,15 +148,16 @@ local function bars()
   topBar(rep, xp and xp:IsShown() and xp or nil)
 end
 
+local topBars = ns.guard("top bars", bars)
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED",
   "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do ev:RegisterEvent(e) end
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_ENTERING_WORLD" or e == "DISPLAY_SIZE_CHANGED" or e == "UI_SCALE_CHANGED" then
-    pcall(bars)
-    for _, t in ipairs({ 0, 0.2, 0.6, 1.5 }) do C_Timer.After(t, function() bars(); redraw() end) end
+    topBars()
+    for _, t in ipairs({ 0, 0.2, 0.6, 1.5 }) do C_Timer.After(t, function() topBars(); redraw() end) end
     C_Timer.After(4, function()
-      bars(); redraw()
+      topBars(); redraw()
       local xp = _G.EllesmereEAB_XPBar
       plog(("focus quest %s panel %s; xp top %s"):format(tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(panel:IsShown()),
         tostring(xp and xp:GetTop())))
@@ -165,4 +166,4 @@ ev:SetScript("OnEvent", function(_, e)
     redraw()
   end
 end)
-C_Timer.NewTicker(0.25, hideLists)
+C_Timer.NewTicker(0.25, ns.guard("quest display", hideLists))

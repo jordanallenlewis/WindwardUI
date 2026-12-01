@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="WINDWARDUI_TOGGLE" category="WindwardUI">
+		WindwardUI_Toggle()
+	</Binding>
+</Bindings>

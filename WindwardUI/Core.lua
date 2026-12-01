@@ -8,8 +8,7 @@ f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(self, _, name)
   if name ~= ADDON then return end
   self:UnregisterEvent("ADDON_LOADED")
-  WindwardUIDB = WindwardUIDB or {}
-  WindwardUICharDB = WindwardUICharDB or {}
+  ns.openStore()
 end)
 
 function ns.plog(m)
@@ -20,11 +19,39 @@ function ns.plog(m)
   while #l > 60 do table.remove(l, 1) end
 end
 
+-- Every part runs behind this: an error in one is logged and leaves the rest alone. A part that keeps failing stops for
+-- the session; after three such sessions it stays off until the next version.
+local VERSION = C_AddOns.GetAddOnMetadata(ADDON, "Version") or ""
+local fails, last, stopped = {}, {}, {}
+local function trips(part)
+  local t = WindwardUIDB and WindwardUIDB.trips
+  t = t and t[part]
+  return type(t) == "table" and t.version == VERSION and tonumber(t.n) or 0
+end
+function ns.stopped(part) return stopped[part] or trips(part) >= 3 end
+function ns.guard(part, fn)
+  return function(...)
+    if ns.stopped(part) then return end
+    local ok, err = pcall(fn, ...)
+    if ok then return err end
+    local now = GetTime()
+    if last[part] and now - last[part] < 5 then return end
+    last[part], fails[part] = now, (fails[part] or 0) + 1
+    ns.plog(part .. " ERR " .. tostring(err))
+    if fails[part] < 5 then return end
+    stopped[part] = true
+    WindwardUIDB.trips = WindwardUIDB.trips or {}
+    WindwardUIDB.trips[part] = { version = VERSION, n = trips(part) + 1 }
+    print(("WindwardUI: %s stopped after errors. Everything else carries on. Please send the report from /windward about."):format(part))
+  end
+end
+
 function ns.livePad()
   return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() and true or false
 end
 
-local DEFAULT = { layout = true, xptop = true, focus = true, map = true, autopad = false }
+-- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
+local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false }
 local LABEL = {
   layout = "arrange the interface for this screen", xptop = "EllesmereUI XP bar on the top edge",
   focus = "with a controller, show only the focused quest",
@@ -33,7 +60,7 @@ local LABEL = {
 function ns.on(key)
   local o = WindwardUIDB and WindwardUIDB.opt
   local v = o and o[key]
-  if v == nil then return DEFAULT[key] end
+  if type(v) ~= "boolean" then return DEFAULT[key] end
   return v
 end
 function ns.set(key, v)
@@ -41,27 +68,47 @@ function ns.set(key, v)
   WindwardUIDB.opt[key] = v
 end
 
+local PAGES = { home = "home", options = "layout", screens = "screens", elements = "elements", controller = "controller",
+  companions = "companions", share = "share", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
 SlashCmdList.WINDWARDUI = function(msg)
+  if msg:match("^%s*$") and ns.ToggleMenu then C_Timer.After(0.2, function() ns.ToggleMenu() end) return end
   local cmd, arg = msg:lower():match("^(%S*)%s*(%S*)")
-  if DEFAULT[cmd] ~= nil then
+  if ns.ToggleMenu and (PAGES[cmd]) then
+    C_Timer.After(0.2, function() ns.ToggleMenu(PAGES[cmd]) end) -- once the chat line has closed
+  elseif DEFAULT[cmd] ~= nil then
     local v
     if arg == "on" then v = true elseif arg == "off" then v = false else v = not ns.on(cmd) end
     ns.set(cmd, v)
     print(("WindwardUI: %s %s. Type /reload to apply."):format(LABEL[cmd], v and "on" or "off"))
   elseif cmd == "margin" and tonumber(arg) then
-    WindwardUIDB.margin = math.max(0, math.min(120, tonumber(arg)))
-    print("WindwardUI: screen margin " .. WindwardUIDB.margin)
+    ns.setMargin(math.max(0, math.min(120, tonumber(arg))))
+    print("WindwardUI: screen margin " .. ns.margin() .. " on " .. ns.screenKey())
     if ns.applyLayout then pcall(ns.applyLayout, "margin") end
   elseif cmd == "scan" and SlashCmdList.PADSCAN then
     SlashCmdList.PADSCAN()
+  elseif cmd == "restore" then
+    print(ns.restoreBackup() and "WindwardUI: the settings from before the last update are back. Type /reload." or "WindwardUI: no copy of older settings.")
+  elseif cmd == "use" then
+    local t, why = ns.decode(msg)
+    if not t then
+      print("WindwardUI: " .. (why == "newer" and "this code needs a newer version." or why == "cut off" and "this code is not complete." or "no layout code."))
+    else
+      ns.useCode(t)
+      ns.applyLayout("share")
+      print("WindwardUI: layout in use. /windward undo takes it back.")
+    end
+  elseif cmd == "undo" then
+    print(ns.undoCode() and "WindwardUI: your layout from before is back." or "WindwardUI: nothing to take back.")
+    ns.applyLayout("share")
   elseif cmd == "refresh" and ns.applyLayout then
     pcall(ns.applyLayout, "refresh")
   else
-    print("WindwardUI:")
+    print("WindwardUI: /windward opens the options. Also:")
     for _, k in ipairs({ "layout", "xptop", "focus", "map", "autopad" }) do
       print(("  /windward %s  (%s) %s"):format(k, ns.on(k) and "on" or "off", LABEL[k]))
     end
+    print("  /windward use <code>  use a layout someone shared; /windward undo takes it back")
     print("  /windward refresh  arrange again now")
     print("  /windward margin <0-120>  distance from the screen edges, for TVs that cut them off")
   end

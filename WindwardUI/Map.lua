@@ -66,5 +66,5 @@ local function hookMap()
 end
 local mapEvents = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do mapEvents:RegisterEvent(e) end
-mapEvents:SetScript("OnEvent", function() hookMap(); openKey(); closeKey() end)
-C_Timer.NewTicker(0.15, openKey)
+mapEvents:SetScript("OnEvent", ns.guard("map button", function() hookMap(); openKey(); closeKey() end))
+C_Timer.NewTicker(0.15, ns.guard("map button", openKey))

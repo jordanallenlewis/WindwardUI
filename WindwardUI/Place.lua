@@ -5,11 +5,15 @@
 local _, ns = ...
 local plog, livePad = ns.plog, ns.livePad
 local GAP = 10
+-- Goes up whenever solve() would put the same interface somewhere else than before (tests/layouts.json shows it).
+ns.ENGINE = 1
 
 -- s: sizes {w,h} of the elements that exist; obs = rectangles to keep clear of; ring = {w,h,low,high,half}: visible
 -- part of the controller's ability ring relative to the frame's bottom and centre; cluster and units = rectangles at
 -- their base position. Returns rectangles plus the vertical shifts of the cluster and of the unit frames.
-function ns.solve(W, H, M, s)
+-- keep: places from an older engine's layout (see ENGINE); each is used again as long as nothing is in the way.
+-- want: places made by hand or from a layout code (Share.lua); the free place nearest to each is used.
+function ns.solve(W, H, M, s, keep, want)
   local out, occ, C = {}, {}, W / 2
   local function reserve(x, y, w, h) occ[#occ + 1] = { x, y, x + w, y + h } end
   local function free(x, y, w, h)
@@ -24,9 +28,35 @@ function ns.solve(W, H, M, s)
   local function place(k, px, py, wx, wy, transient)
     local z = s[k]
     local w, h = z[1], z[2]
+    local hand = want and want[k]
+    if hand then
+      px = hand[1] == 0 and hand[3] or hand[1] == 1 and C - w / 2 + hand[3] or W - hand[3] - w
+      py = hand[2] == 0 and hand[4] or hand[2] == 1 and H / 2 - h / 2 + hand[4] or H - hand[4] - h
+      wx, wy = 1, 1
+    end
     px = math.max(M, math.min(px, W - M - w))
-    py = math.max(M, math.min(py, H - h))
+    py = math.max(M, math.min(py, H - M - h))
+    local kept = not hand and keep and keep[k]
+    if kept and transient == "thin" then kept = { kept[1], kept[2] + kept[4] - h, kept[3], h } end
+    if kept and math.abs(kept[3] - w) < 2 and math.abs(kept[4] - h) < 2 and kept[1] >= -1 and kept[2] >= -1
+      and kept[1] + w <= W + 1 and kept[2] + h <= H + 1 and free(kept[1], kept[2], w, h) then
+      out[k] = { kept[1], kept[2], w, h }
+      if transient == "thin" then reserve(kept[1] + w * 0.06, kept[2], w * 0.88, h)
+      elseif not transient then reserve(kept[1], kept[2], w, h) end
+      return kept[1], kept[2]
+    end
     local bx, by, best = px, py, nil
+    -- no free place at all: where the least is covered
+    local worst, wxy
+    local function covered(x, y)
+      local a = 0
+      for i = 1, #occ do
+        local o = occ[i]
+        local dx, dy = math.min(x + w, o[3]) - math.max(x, o[1]), math.min(y + h, o[4]) - math.max(y, o[2])
+        if dx > 0 and dy > 0 then a = a + dx * dy end
+      end
+      return a
+    end
     if not free(px, py, w, h) then
       local xs, ys = { px }, { py }
       for i = 1, #occ do
@@ -41,16 +71,24 @@ function ns.solve(W, H, M, s)
         if x >= M - 1 and x + w <= W - M + 1 then
           for j = 1, #ys do
             local y = ys[j]
-            if y >= M - 1 and y + h <= H then
+            if y >= M - 1 and y + h <= H - M + 1 then
               local cost = math.abs(x - px) * wx + math.abs(y - py) * wy
-              if (not best or cost < best) and free(x, y, w, h) then bx, by, best = x, y, cost end
+              if not best or cost < best then
+                if free(x, y, w, h) then bx, by, best = x, y, cost
+                elseif not best then
+                  local c = covered(x, y) + cost * 0.01
+                  if not worst or c < worst then worst, wxy = c, { x, y } end
+                end
+              end
             end
           end
         end
       end
+      if not best and wxy then bx, by = wxy[1], wxy[2] end
     end
     out[k] = { bx, by, w, h }
-    if not transient then reserve(bx, by, w, h) end
+    if transient == "thin" then reserve(bx + w * 0.06, by, w * 0.88, h)
+    elseif not transient then reserve(bx, by, w, h) end
     return bx, by
   end
 
@@ -62,7 +100,7 @@ function ns.solve(W, H, M, s)
   -- bottom centre: the ability ring on the edge (controller), the cooldown cluster resting on it
   local ringL, ringTop = C, nil
   if s.ring then
-    local y = math.max(8, M * 0.6) - s.ring.low
+    local y = M - s.ring.low
     out.ring = { C - s.ring.w / 2, y, s.ring.w, s.ring.h }
     reserve(C - s.ring.half, y + s.ring.low, s.ring.half * 2, s.ring.high - s.ring.low)
     ringL, ringTop = C - s.ring.half, y + s.ring.high
@@ -89,19 +127,44 @@ function ns.solve(W, H, M, s)
   if s.cluster then reserve(s.cluster[1], s.cluster[2] + clusterDy, s.cluster[3], s.cluster[4]) end
   for _, u in pairs(s.units or {}) do reserve(u[1], u[2] + unitDy, u[3], u[4]) end
 
-  -- top right: minimap, buffs and debuffs beside it, small status icons under those
+  -- top right: the minimap in the corner (its header, out of sight until pointed at, may reach above the margin)
   local colL, mmTop = W - M, H - M
   if s.mm then
-    colL, mmTop = s.mm[1], s.mm[2] + s.mm[4]
-    reserve(s.mm[1], s.mm[2], s.mm[3], s.mm[4])
+    local m, inset, quest = s.mm, s.mmInset or 0, s.quest
+    if s.mmMove then
+      local nx, ny = W - M - m[3], H - M + inset - m[4]
+      if not free(nx, ny, m[3], m[4] - inset) then ny = math.min(ny, top - GAP + inset - m[4]) end
+      if s.questUnder and quest then s.quest = { quest[1], quest[2] + ny - m[2], quest[3], quest[4] } end
+      m = { nx, ny, m[3], m[4] }
+      out.mm = m
+    end
+    colL, mmTop = m[1], m[2] + m[4] - inset
+    reserve(m[1], m[2], m[3], m[4])
   end
   if s.quest then reserve(s.quest[1], s.quest[2], s.quest[3], s.quest[4]) end
-  local ay, x, y = math.min(mmTop, top - 6), nil, nil
-  if s.buffs then x, y = place("buffs", colL - GAP - s.buffs[1], ay - s.buffs[2], 1, 3); ay = y - GAP end
-  if s.debuffs then x, y = place("debuffs", colL - GAP - s.debuffs[1], ay - s.debuffs[2], 1, 3); ay = y - GAP end
+  -- buffs and debuffs in the middle under the bars on the top edge where they can be centred, else beside the minimap
+  local side, ay, x, y = math.min(mmTop, top - 6, H - M), nil, nil, nil
+  ay = s.auraMiddle and top - 8 or side
+  for _, k in ipairs({ "buffs", "debuffs" }) do
+    local z = s[k]
+    if z then
+      if s.auraMiddle then
+        -- the bar is made for more rows than are ever in use: two thirds of it count
+        local h = k == "buffs" and z[2] * 2 / 3 or z[2]
+        s[k] = { z[1], h }
+        x, y = place(k, C - z[1] / 2, ay - h, 4, 1, "thin")
+        s[k] = z
+        out[k] = { x, math.max(M, y + h - z[2]), z[1], z[2] }
+      else
+        x, y = place(k, colL - GAP - z[1], ay - z[2], 1, 3)
+      end
+      ay = y - GAP
+    end
+  end
   x = colL - GAP
-  if s.queue then x = place("queue", x - s.queue[1], ay - s.queue[2], 1, 1) - GAP end
-  if s.durability then place("durability", x - s.durability[1], ay - s.durability[2], 1, 1) end
+  local sy = s.auraMiddle and side or ay
+  if s.queue then x = place("queue", x - s.queue[1], sy - s.queue[2], 1, 1) - GAP end
+  if s.durability then place("durability", x - s.durability[1], sy - s.durability[2], 1, 1) end
   -- right side: meters stacked up from the corner, boss frames beside the quest column
   local dmTop = M
   for i = 1, 2 do
@@ -111,7 +174,7 @@ function ns.solve(W, H, M, s)
       dmTop = y + d[2] + GAP
     end
   end
-  if s.boss then place("boss", math.min(colL, W - M - 270) - GAP - s.boss[1], ay - 60 - s.boss[2], 1, 1) end
+  if s.boss then place("boss", math.min(colL, W - M - 270) - GAP - s.boss[1], sy - 60 - s.boss[2], 1, 1) end
   local t = s.units and s.units.target
   if s.tot and t then place("tot", t[1] + t[3] + GAP, t[2] + unitDy + (t[4] - s.tot[2]) / 2, 1, 1) end
   -- left side: group, speech panel on top, loot rolls, focus, alerts above the chat
@@ -140,14 +203,15 @@ local NAMES = {
   dm1 = { "EllesmereUIDMFrame1" }, dm2 = { "EllesmereUIDMFrame2" },
   tip = { "EllesmereUI_TooltipFixedAnchor" },
   buffs = { "EllesmereUIPlayerAuraBars_Buffs", "BuffFrame" }, debuffs = { "EllesmereUIPlayerAuraBars_Debuffs", "DebuffFrame" },
-  queue = { "EllesmereEAB_QueueStatus" }, durability = { "DurabilityFrame" },
+  mm = { "OpenMapMinimapFrame" }, queue = { "EllesmereEAB_QueueStatus" }, durability = { "DurabilityFrame" },
   boss = { "EllesmereUIUnitFrames_Boss1" }, tot = { "EllesmereUIUnitFrames_TargetTarget" },
   focus = { "EllesmereUIUnitFrames_Focus" }, speech = { "SpokenPlayerFrame" },
   group = { "EllesmereUIRaidFrameContainer" }, party = { "ERFPartyHeader" },
   rolls = { "GamepadGroupLootRollFrame" }, alerts = { "AlertFrame" }, errors = { "UIErrorsFrame" },
 }
 local PADONLY = { ring = true, rolls = true }
-local function frameOf(k)
+local function frameOf(k, any)
+  if not any and ns.on("el_" .. k) == false then return end -- left to the player
   if PADONLY[k] and not livePad() then return end
   for _, n in ipairs(NAMES[k]) do
     local f = _G[n]
@@ -164,7 +228,9 @@ local SKIP = { ERB_MirrorBars = true, ERB_CallTotemBarFrame = true }
 
 local placing, hooked, placed, base = false, {}, {}, {}
 local function unlocked() return EllesmereUI and EllesmereUI._unlockActive end
-local function canMove(f) return not (InCombatLockdown() and f:IsProtected()) end
+-- bars with a protected frame anchored to them count as protected, although they do not say so
+local AURAS = { EllesmereUIPlayerAuraBars_Buffs = true, EllesmereUIPlayerAuraBars_Debuffs = true }
+local function canMove(f) return not (InCombatLockdown() and (f:IsProtected() or AURAS[f:GetName() or ""])) end
 local function ratio(f) return f:GetEffectiveScale() / UIParent:GetEffectiveScale() end
 local function rect(f)
   local l, b, w, h = f:GetRect()
@@ -184,11 +250,38 @@ local function replace(f)
   local p = placed[f]
   if p and not unlocked() then setPoint(f, p[1], p[2], p[3], p[4], p[5]) end
 end
+-- another addon that puts a frame back each time it is moved: after a while WindwardUI lets go of it
+local fights, lost, clusterMoved = {}, {}, 0
+local function fighting(f)
+  local t, now = fights[f], GetTime()
+  if not t or now ~= t[1] then t = { now, 0 }; fights[f] = t end
+  t[2] = t[2] + 1
+  if t[2] < 40 then return end -- all in one frame
+  lost[f], placed[f] = true, nil
+  plog("let go of " .. tostring(f:GetName()) .. ": another addon holds it")
+  return true
+end
 local function pin(f, ...)
+  if lost[f] then return end
   placed[f] = { ... }
   if not hooked[f] then
     hooked[f] = true
-    hooksecurefunc(f, "SetPoint", function(self) if not placing then replace(self) end end)
+    hooksecurefunc(f, "SetPoint", function(self)
+      if placing or not placed[self] or fighting(self) then return end
+      -- its addon put it somewhere else (a new screen, another size): that is the new base
+      local b, p = base[self], placed[self]
+      if b and p then
+        local a, rel, rp, x, y = self:GetPoint(1)
+        if rel == UIParent and self:GetNumPoints() == 1 and (math.abs(x - p[4]) > 1.5 or math.abs(y - p[5]) > 1.5)
+          -- unit frames that follow the cooldown cluster were moved along with it: not a new base
+          and not (b.kind == "unit" and math.abs((y - b[4]) * ratio(self) - clusterMoved) < 3) then
+          if math.abs(b[3] - x) > 1.5 or math.abs(b[4] - y) > 1.5 then plog(("base %s %.0f,%.0f now %.0f,%.0f"):format(tostring(b.name), b[3], b[4], x, y)) end
+          b[1], b[2], b[3], b[4] = a, rp, x, y
+          placed[self] = { a, UIParent, rp, x, y + (b.dy or 0) / ratio(self) }
+        end
+      end
+      replace(self)
+    end)
   end
   replace(f)
 end
@@ -217,7 +310,7 @@ local function ringShape(ring)
   walk(ring, 1)
   if half == 0 then low, high, half = 0, h, w / 2 end
   -- button hints hang a little under the class action
-  return { w = w, h = h, low = math.max(low - 24, -60), high = math.min(high, h), half = math.min(half, w / 2) }
+  return { w = w, h = h, low = math.max(low, -60), high = math.min(high, h), half = math.min(half, w / 2) }
 end
 
 local function match(n, list)
@@ -288,13 +381,46 @@ local function obstacles(mine)
   return list
 end
 
+-- EllesmereUI's aura bars: the icons sit in a container the size of what is shown. Held by its middle instead of its
+-- corner, they are centred whatever their number, in combat too. Addons may not read where a container is, nor hook it
+-- without tainting the game's own aura code, so it is only told where to be: after each arranging, and after a fight.
+local function auraBox(bar)
+  if not (bar and bar:IsVisible()) then return end
+  for _, c in ipairs({ bar:GetChildren() }) do
+    if not c:IsForbidden() and (c.UpdateAllAuras or c:IsObjectType("AuraContainer")) then return c end
+  end
+end
+function ns.canCentreAuras()
+  local ok, c = pcall(auraBox, frameOf("buffs"))
+  if not ok then plog("auras ERR " .. tostring(c)) end
+  return ok and c and true or false
+end
+local function centreAuras()
+  for _, k in ipairs({ "buffs", "debuffs" }) do
+    local bar = frameOf(k)
+    local c = auraBox(bar)
+    if c and placed[bar] then
+      c:ClearAllPoints()
+      c:SetPoint("TOP", bar, "TOP", 0, 0)
+    end
+  end
+end
+
 local function measure()
+  -- the base places again: on another screen they are elsewhere
+  for f, b in pairs(base) do
+    local l, y, w, h = rect(f)
+    local a, rel, rp, px, py = f:GetPoint(1)
+    if l and rel == UIParent and a == b[1] and rp == b[2] then
+      b.l, b.b, b.w, b.h = l - (px - b[3]) * ratio(f), y - (py - b[4]) * ratio(f), w, h
+    end
+  end
   local s, mine, pad = { units = {} }, {}, livePad()
   for k in pairs(NAMES) do
     local f = frameOf(k)
     if f then
       mine[f] = true
-      if k ~= "ring" and k ~= "alerts" then s[k] = size(f) end
+      if k ~= "ring" and k ~= "alerts" and k ~= "mm" then s[k] = size(f) end
     end
   end
   if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then s.chatAt = { rect(_G.ChatFrame1) } end
@@ -308,13 +434,21 @@ local function measure()
   local mm = _G.OpenMapMinimapFrame
   if not (mm and mm:IsVisible()) then mm = _G.MinimapCluster end
   if not (mm and mm:IsVisible() and (mm:GetLeft() or 0) > 0) then mm = _G.Minimap end
-  if mm and mm:IsVisible() and (mm:GetLeft() or 0) > UIParent:GetWidth() / 2 then s.mm = { rect(mm) } end
+  if mm and mm:IsVisible() and (mm:GetLeft() or 0) > UIParent:GetWidth() / 2 then
+    s.mm = { rect(mm) }
+    s.mmMove = mm == frameOf("mm") and not lost[mm] or nil
+    local ml, mb, mw, mh
+    if s.mmMove and _G.Minimap and _G.Minimap:IsVisible() then ml, mb, mw, mh = rect(_G.Minimap) end
+    if ml then s.mmInset = math.max(0, math.min(50, s.mm[2] + s.mm[4] - mb - mh)) end
+  end
+  s.auraMiddle = ns.canCentreAuras() or nil
   -- the quest column under the minimap: the list (keyboard) or the focused quest (controller)
   local W = UIParent:GetWidth()
   local q = _G.ObjectiveTrackerFrame
   if pad and ns.on("focus") then
     local t = s.mm and s.mm[2] or UIParent:GetHeight() * 0.72
     s.quest = { W - 290, t - 180, 270, 170 }
+    s.questUnder = true
   elseif q and q:IsVisible() and (q:GetLeft() or 0) > W / 2 then
     s.quest = { rect(q) }
   end
@@ -345,38 +479,71 @@ end
 
 -- The last layout is kept for this screen size and input mode and put back as soon as the world loads, so nothing is
 -- seen moving.
-local function remember(W, H)
-  local c = { W = W, H = H, pad = livePad() }
+local function remember(W, H, out, engine)
+  local scr = ns.screen()
+  scr.layouts = scr.layouts or {}
+  local dev = livePad() and "pad" or "kbm"
+  local c = { W = W, H = H, pad = livePad(), M = ns.margin(), engine = engine, rects = {} }
+  for k, r in pairs(out) do if type(r) == "table" then c.rects[k] = { r[1], r[2], r[3], r[4] } end end
   for k in pairs(NAMES) do
     local f = frameOf(k)
     local p = f and placed[f]
     if p then c[k] = { p[1], p[3], p[4], p[5] } end
   end
-  WindwardUIDB.last = c
+  scr.layouts[dev] = c
 end
-local function replay()
-  local c = WindwardUIDB and WindwardUIDB.last
-  if not c or c.pad ~= livePad() or unlocked() or not ns.on("layout") then return end
+local function replay(again)
+  local all = WindwardUIDB and ns.screen().layouts
+  local c = all and all[livePad() and "pad" or "kbm"]
+  if type(c) ~= "table" or not c.W or not c.H or unlocked() or InCombatLockdown() or not ns.on("layout") then return end
   if math.abs(c.W - UIParent:GetWidth()) > 1 or math.abs(c.H - UIParent:GetHeight()) > 1 then return end
   for k in pairs(NAMES) do
     local f, p = frameOf(k), c[k]
-    if f and p and not placed[f] then pin(f, p[1], UIParent, p[2], p[3], p[4]) end
+    if f and p and (again or not placed[f]) then pin(f, p[1], UIParent, p[2], p[3], p[4]) end
   end
 end
 
+ns.replayLayout = replay
+
+-- the places of a layout an older engine made for this very screen, device, size and margin
+local function older(W, H)
+  local all = ns.screen().layouts
+  local c = all and all[livePad() and "pad" or "kbm"]
+  if type(c) ~= "table" or type(c.rects) ~= "table" or not c.engine or c.engine == ns.ENGINE then return end
+  if math.abs((c.W or 0) - W) > 1 or math.abs((c.H or 0) - H) > 1 or c.M ~= ns.margin() then return end
+  return c.rects, c.engine
+end
+-- asked for by the player: these arrange afresh
+local FRESH = { menu = true, share = true, refresh = true, margin = true, size = true, copy = true, defaults = true }
+
 local done
 local TOPLEFT = { boss = true, group = true, party = true, speech = true }
-local TOPRIGHT = { buffs = true, debuffs = true }
+local TOPRIGHT = { buffs = true, debuffs = true, mm = true }
+-- a moment after arranging: anything that ended up out of sight goes back to where its addon has it
+local function verify()
+  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+  for f in pairs(placed) do
+    local l, b, w, h = rect(f)
+    if l and f:IsVisible() and (l + w / 2 < 0 or b + h / 2 < 0 or l + w / 2 > W or b + h / 2 > H) then
+      lost[f], placed[f] = true, nil
+      plog(("out of sight %s %.0f,%.0f %.0fx%.0f"):format(tostring(f:GetName()), l, b, w, h))
+    end
+  end
+end
 local function apply(why)
   if unlocked() or InCombatLockdown() or not ns.on("layout") then return end
   capture()
   local W, H = UIParent:GetWidth(), UIParent:GetHeight()
   local s = measure()
-  local out = ns.solve(W, H, WindwardUIDB and WindwardUIDB.margin or 20, s)
+  local keep, from
+  if not FRESH[why] then keep, from = older(W, H) end
+  local out = ns.solve(W, H, ns.margin(), s, keep, ns.wants())
   for k in pairs(NAMES) do
     local f, r = frameOf(k), out[k]
     if f and r then
       local q = ratio(f)
+      -- a minimap that is held on screen may reach above it by its header
+      if k == "mm" and s.mmInset and canMove(f) then f:SetClampRectInsets(0, 0, -s.mmInset / q, 0) end
       if TOPLEFT[k] then
         pin(f, "TOPLEFT", UIParent, "BOTTOMLEFT", r[1] / q, (r[2] + r[4]) / q)
       elseif TOPRIGHT[k] then
@@ -396,9 +563,16 @@ local function apply(why)
   for f, b in pairs(base) do
     n = n + 1
     local dy = (b.kind == "unit" and out.unitDy or out.clusterDy) / ratio(f)
-    if dy ~= 0 then pin(f, b[1], UIParent, b[2], b[3], b[4] + dy) end
+    b.dy = dy * ratio(f)
+    if dy ~= 0 or placed[f] then pin(f, b[1], UIParent, b[2], b[3], b[4] + dy) end
   end
-  remember(W, H)
+  if s.auraMiddle then
+    local ok, err = pcall(centreAuras)
+    if not ok then plog("auras ERR " .. tostring(err)) end
+  end
+  clusterMoved = out.clusterDy
+  remember(W, H, out, from or ns.ENGINE)
+  ns.keptLayout = from
   local rep = {}
   for k, v in pairs(out) do
     if type(v) == "table" then rep[#rep + 1] = ("%s %.0f,%.0f %.0fx%.0f"):format(k, v[1], v[2], v[3], v[4]) end
@@ -409,7 +583,31 @@ local function apply(why)
     s.ring and ("%.0f..%.0f half %.0f"):format(s.ring.low, s.ring.high, s.ring.half) or "none", out.clusterDy, out.unitDy, n, #s.obs)
   if line ~= done then done = line; plog(line .. " " .. why) end
 end
-ns.applyLayout = apply
+local arranging, checking = ns.guard("arranging", apply), ns.guard("checking", verify)
+function ns.applyLayout(why)
+  arranging(why)
+  C_Timer.After(2, checking)
+end
+-- where the player has the elements that are left to them
+function ns.placedByHand()
+  local t = {}
+  for k in pairs(ns.PLACEABLE) do
+    local f = ns.on("el_" .. k) == false and frameOf(k, true)
+    local l, b, w, h
+    if f then l, b, w, h = rect(f) end
+    if l and l > -50 and b > -50 then t[k] = ns.asPlace(UIParent:GetWidth(), UIParent:GetHeight(), l, b, w, h) end
+  end
+  return t
+end
+-- for the options window: the layout as it would be now, without moving anything
+function ns.preview()
+  if not InCombatLockdown() then capture() end
+  local W, H, s = UIParent:GetWidth(), UIParent:GetHeight(), measure()
+  return ns.solve(W, H, ns.margin(), s, (older(W, H)), ns.wants()), s.obs, s, W, H
+end
+function ns.hasElement(k)
+  for _, n in ipairs(NAMES[k] or {}) do if _G[n] then return true end end
+end
 
 local early = CreateFrame("Frame")
 early:RegisterEvent("PLAYER_LOGIN"); early:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -436,7 +634,6 @@ ev:SetScript("OnEvent", function(_, e)
     pending, ready = nil, true
     if InCombatLockdown() then missed = true return end
     missed = nil
-    local ok, err = pcall(apply, e)
-    if not ok then plog("layout ERR " .. tostring(err)) end
+    ns.applyLayout(e)
   end)
 end)

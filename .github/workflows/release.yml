@@ -1,0 +1,55 @@
+name: Check and release
+
+# Every push and pull request is checked. On main, a version in the toc that has no release yet is released:
+# zip, GitHub release and CurseForge. There is nothing else to do for a release than to raise the version.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    secrets:
+      CF_API_KEY:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'main' || '' }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - run: pip install lupa==2.8
+      - run: python tests/run.py
+      - run: sudo apt-get install -y -qq lua-check
+      - name: Accidental globals and dead code
+        run: luacheck WindwardUI --std lua51 --no-color --only 111 112 0 511 --new-globals WindwardUIDB WindwardUICharDB WindwardUI WindwardUI_Toggle SlashCmdList SLASH_PADSCAN1 SLASH_WINDWARDUI1 SLASH_WINDWARDUI2 SLASH_AUTOPAD1 BINDING_NAME_WINDWARDUI_TOGGLE BINDING_HEADER_WINDWARDUI
+      - name: The zip can be made
+        run: python tools/release.py zip WindwardUI.zip && python tools/release.py notes
+  release:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Release the version in the toc, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          V=$(grep -oP '^## Version: \K\S+' WindwardUI/WindwardUI.toc)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V is out already"; exit 0; fi
+          python3 tools/release.py zip "WindwardUI-$V.zip"
+          python3 tools/release.py notes > notes.md
+          python3 tools/release.py curseforge "WindwardUI-$V.zip"
+          gh release create "v$V" "WindwardUI-$V.zip" --target main --title "WindwardUI $V" --notes-file notes.md
