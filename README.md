@@ -9,6 +9,7 @@
 - **Arranges itself.** Positions come from the screen's size and aspect ratio, not from saved coordinates. Buffs, boss frames, raid frames, damage meters, minimap, tooltip, loot rolls and alerts each get a free place, with the same margin on every side.
 - **Remembers every screen.** Each resolution keeps its own margin, interface size and layout, and gets it back when the game is on that screen again. Made for one PC that streams to many devices with Moonlight, Sunshine or Steam Link.
 - **Works around your other addons.** It knows EllesmereUI, OpenMap Minimap, Spoken and Shortest Path Forever, and the default interface. Frames it does not know are treated as occupied space.
+- **Makes room for windows.** What an open shop, bag or map would cover steps out of sight until it closes, and item tooltips go beside it.
 - **Share a layout as a code.** One short line of text. Whoever pastes it gets your layout, fitted to their screen.
 - **Leaves your settings alone.** Unless you turn on Autopilot, no other addon's settings are written. Positions and Edit Mode never are. Turn it off, reload, and everything is back where you had it.
 - **Survives updates.** Your layout stays as it is when the addon is updated, and a copy of your settings is made before they change.
@@ -25,6 +26,7 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 
 - EllesmereUI's XP bar on the top edge
 - With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
+- With a controller: the button to press, over whoever or whatever it is for, and a list of what the buttons do while LB + RB are held
 - With a controller: larger shop, bank, mail, trainer and bag windows, and Baganator's bags for as long as the controller interface is on
 - With a controller: Shortest Path Forever's route on OpenMap's full-screen map
 - With a controller: hold X to sheathe or draw the weapon
