@@ -12,7 +12,7 @@ ADDON = os.path.join(ROOT, "WindwardUI")
 TOC = os.path.join(ADDON, "WindwardUI.toc")
 CHANGES = os.path.join(ADDON, "Changes.lua")
 PROJECT = 1845112
-OPTIONAL = ["ellesmere-ui", "openmap", "openmap-minimap", "shortest-path-forever", "spoken"]
+OPTIONAL = ["ellesmereui", "openmap", "openmap-minimap", "shortest-path-forever", "spoken"]
 
 
 def read(p):
@@ -37,7 +37,8 @@ def make_zip(out):
             for f in sorted(files):
                 p = os.path.join(d, f)
                 z.write(p, os.path.relpath(p, ROOT).replace(os.sep, "/"))
-        z.write(os.path.join(ROOT, "LICENSE"), "WindwardUI/LICENSE")
+        if "WindwardUI/LICENSE" not in z.namelist():
+            z.write(os.path.join(ROOT, "LICENSE"), "WindwardUI/LICENSE")
 
 
 def get(url, **headers):
@@ -57,9 +58,10 @@ def curseforge(path):
         sys.exit(f"CurseForge does not know game version {name} yet")
     meta = {"changelog": notes(), "changelogType": "markdown", "displayName": f"WindwardUI {VERSION}", "gameVersions": ids, "releaseType": "release",
             "relations": {"projects": [{"slug": s, "type": "optionalDependency"} for s in OPTIONAL]}}
-    for attempt in (meta, {k: v for k, v in meta.items() if k != "relations"}):
+    rel = meta["relations"]["projects"]
+    while True:
         edge = uuid.uuid4().hex
-        body = (f'--{edge}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n{json.dumps(attempt)}\r\n'
+        body = (f'--{edge}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n{json.dumps(meta)}\r\n'
                 f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="{os.path.basename(path)}"\r\n'
                 "Content-Type: application/zip\r\n\r\n").encode() + open(path, "rb").read() + f"\r\n--{edge}--\r\n".encode()
         req = urllib.request.Request(f"https://wow.curseforge.com/api/projects/{PROJECT}/upload-file", body, {
@@ -68,7 +70,14 @@ def curseforge(path):
             print("CurseForge file", json.load(urllib.request.urlopen(req, timeout=120)))
             return
         except urllib.error.HTTPError as e:
-            print("CurseForge:", e.code, e.read().decode("utf-8", "replace")[:400])
+            why = e.read().decode("utf-8", "replace")[:400]
+            print("CurseForge:", e.code, why)
+            left = [r for r in rel if r["slug"] + "\u0027" not in why and "'" + r["slug"] + "'" not in why]
+            if not rel:
+                break
+            rel[:] = left if len(left) < len(rel) else []  # leave out the one it does not know, else all of them
+            if not rel:
+                meta.pop("relations", None)
     sys.exit("the upload to CurseForge failed")
 
 
