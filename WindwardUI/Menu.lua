@@ -331,11 +331,11 @@ local function slider(page, title, note, lo, hi, step, unit, get, set, h)
   page.y = page.y + (h and h + 8 or ROW + 10)
   return r
 end
-local function opt(page, key, title, note, live)
+local function opt(page, key, title, note, live, h)
   return toggle(page, title, note, function() return ns.on(key) end, function(v)
     ns.set(key, v)
-    if live and v then arrange("menu") else markDirty() end
-  end)
+    if live and (v or key ~= "layout") then arrange("menu") else markDirty() end
+  end, nil, nil, h)
 end
 local function label(page, s)
   local t = text(page, 12, C.dim, s:upper(), true)
@@ -552,9 +552,18 @@ end
 
 local function pagePad()
   local p = newPage("Controller", "controller", "Extras for playing with a controller. Off until you turn them on.")
-  opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.")
-  opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.")
-  opt(p, "autopad", "Follow the device in use", "A controller button, or W A S D, switches. Reloads, never in combat.")
+  local RH = 54
+  opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.", nil, RH)
+  opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.", nil, RH)
+  opt(p, "route", "Shortest Path's route on OpenMap's full map", "Needs both addons.", true, RH)
+  opt(p, "windows", "Larger shop, bank and bag windows", "The game's own windows, easier to read and reach.", true, RH)
+  local bags = ns.padBags()
+  local r = toggle(p, "Baganator's bags, with the controller only", bags and "On with the controller interface, off with the keyboard." or "Not installed. It is on CurseForge: Baganator.",
+    function() return bags and ns.on("padbags") end, function(v) if bags then ns.setPadBags(v); markDirty() end end, nil, nil, RH)
+  if not bags then r.title:SetTextColor(unpack(C.dim)) end
+  opt(p, "sheathe", "Hold X to sheathe or draw the weapon", "Out of combat. X keeps its use when pressed.", true, RH)
+  opt(p, "chatkey", "LB + RB + A hides or shows the chat", "With a keyboard: /windward hide, or a key of your choice.", true, RH)
+  opt(p, "autopad", "Follow the device in use", "A controller button, or W A S D, switches. Reloads, never in combat.", nil, RH)
 end
 
 -- a row with a value to step through, or to pick from a list
@@ -770,6 +779,114 @@ local function field(p, y)
   e:SetScript("OnEscapePressed", e.ClearFocus)
   return e
 end
+-- everything at once, for a first character
+local LOOK = "https://www.luxthos.com/wow/forever/interface"
+local function pageStarter()
+  local p = newPage("Autopilot", "starter", "Turn your brain off. WindwardUI handles the interface, whatever you play on.")
+  local a = card(p, CW, 112)
+  a:SetPoint("TOPLEFT")
+  local leaf = art(a, "leaf")
+  leaf:SetSize(80, 80); leaf:SetPoint("LEFT", 16, 0)
+  local head = text(a, 19, C.text, "", "head")
+  head:SetPoint("TOPLEFT", 112, -22)
+  local note = text(a, 13, C.dim)
+  note:SetPoint("TOPLEFT", 112, -52)
+  note:SetWidth(CW - 340); note:SetSpacing(3)
+  local sure
+  local go = button(a, "Handle everything", 190, nil, function()
+    if ns.starterWaiting() then C_UI.Reload() return end
+    if not sure then sure = true; p.draw() return end
+    sure = nil
+    if ns.starterApply() then markDirty() end
+    p.draw()
+  end, true)
+  go:SetPoint("TOPRIGHT", -20, -20)
+  local undo = button(a, "Take it back", 190, nil, function()
+    if sure then sure = nil p.draw() return end
+    if ns.starterUndo() then markDirty() end
+    p.draw()
+  end)
+  undo:SetPoint("TOPRIGHT", -20, -62)
+  p.rows[1], p.rows[2] = go, undo
+  -- the addons that go with it
+  p.y = 122
+  label(p, "The addons that go with it")
+  local me, half = UnitGUID("player"), (CW - 12) / 2
+  local top, list = p.y, {}
+  for i, ad in ipairs(ns.STARTER_ADDONS) do
+    local col = (i - 1) % 2
+    p.y = top + math.floor((i - 1) / 2) * 64
+    local r = row(p, 56, ad[2], ad[3], col * (half + 12), half)
+    r.title:SetPoint("TOPLEFT", 16, -10)
+    r.note:SetPoint("RIGHT", r, "RIGHT", -104, 0)
+    r.state = text(r, 13, C.dim)
+    r.state:SetPoint("RIGHT", -16, 0)
+    function r:Act()
+      copy(ad[2], "https://www.curseforge.com/wow/addons/" .. ad[4])
+    end
+    r:SetScript("OnClick", r.Act)
+    list[i] = r
+  end
+  p.y = top + math.ceil(#ns.STARTER_ADDONS / 2) * 64 + 4
+  local foot = text(p, 13, C.dim, "Addons cannot install other addons. Click one for its page, or search its name in the CurseForge app.")
+  foot:SetPoint("TOPLEFT", 2, -p.y)
+  p.y = p.y + 26
+  -- a look for EllesmereUI, by its author
+  local look = card(p, CW, 92)
+  look:SetPoint("TOPLEFT", 0, -p.y)
+  text(look, 15, C.text, "A finished look for EllesmereUI", true):SetPoint("TOPLEFT", 18, -12)
+  local ln = text(look, 13, C.dim, "Luxthos shares one for free. Copy its code from the page and paste it here.")
+  ln:SetPoint("TOPLEFT", 18, -32)
+  local e = field(look, 52)
+  e:SetSize(CW - 340, 34); e:SetMaxLetters(0)
+  e:ClearAllPoints(); e:SetPoint("TOPLEFT", 18, -52)
+  local use = button(look, "Use", 120, nil, function()
+    local s = strtrim(e:GetText() or "")
+    if s == "" then return end
+    local eui = _G.EllesmereUI
+    local ok, why
+    if eui and eui.ImportProfileInteractive then
+      win:Hide()
+      ok, why = eui.ImportProfileInteractive({ importString = s, profileName = "Luxthos UI", source = "WindwardUI" })
+      if not ok then win:Show() end
+    else why = "EllesmereUI is not on." end
+    e:SetText(""); e:ClearFocus()
+    if not ok then ln:SetText(tostring(why)); ln:SetTextColor(unpack(C.gold)) end
+  end, true)
+  use:SetPoint("BOTTOMRIGHT", -18, 4)
+  local page = button(look, "Its page", 120, "link", function() copy("Luxthos UI", LOOK) end)
+  page:SetPoint("RIGHT", use, "LEFT", -10, 0)
+  p.rows[#p.rows + 1] = page
+  p.rows[#p.rows + 1] = use
+
+  p.draw = function()
+    local on, miss = ns.starterOn(), #ns.starterMissing()
+    if on and ns.starterWaiting() then
+      head:SetText("Almost done"); note:SetText("One reload and the settings are in place.")
+      go.label:SetText("Reload now")
+    elseif sure then
+      head:SetText("Set it all up?"); note:SetText("Changes settings of the addons below and of the game. You can take it back.")
+      go.label:SetText("Yes, set it up")
+    elseif on then
+      head:SetText("Autopilot is on"); note:SetText(miss > 0 and "Installed one that was missing? Press again and it is set up too." or "Every addon, extra and setting is in place, and is kept so. Just play.")
+      go.label:SetText("Set up again")
+    else
+      head:SetText("New, or just not picky?"); note:SetText("One press: every extra and the addons below, set up to work well together on any screen, controller or keyboard.")
+      go.label:SetText("Handle everything")
+    end
+    undo.label:SetText(sure and "Not now" or "Take it back")
+    local function dim() undo:SetAlpha((sure or on) and 1 or 0.4) end
+    dim(); C_Timer.After(0.25, dim)
+    for i, ad in ipairs(ns.STARTER_ADDONS) do
+      local s, c = "On", C.leaf
+      if not C_AddOns.DoesAddOnExist(ad[1]) then s, c = "Not installed", C.gold
+      elseif C_AddOns.GetAddOnEnableState(ad[1], me) == 0 then s, c = ad[6] and ns.on("padbags") and "With controller" or "Off", C.dim end
+      list[i].state:SetText(s); list[i].state:SetTextColor(unpack(c))
+    end
+  end
+  p.onShow = function() sure = nil; p.draw() end
+end
+
 local function pageShare()
   local p = newPage("Share", "share", "Your layout as a code. It fits itself to the screen it is used on.")
   local a = card(p, CW, 144)
@@ -855,15 +972,17 @@ end
 
 -- addons WindwardUI knows by name: their state, and on or off from here
 local COMPANIONS = {
-  { "EllesmereUI", "EllesmereUI", "Unit frames, bars, chat and meters.", "ellesmere-ui" },
+  { "EllesmereUI", "EllesmereUI", "Unit frames, bars, chat and meters.", "ellesmereui" },
   { "OpenMap", "OpenMap", "The world map." },
   { "OpenMapMinimap", "OpenMap Minimap", "The minimap." },
   { "ShortestPathForever", "Shortest Path Forever", "Routes to the focused quest." },
   { "Spoken", "Spoken", "Quest text read aloud." },
+  { "Questie", "Questie", "Quests on the map." },
+  { "DialogueUI", "Dialogue UI", "Quest text as a page." },
 }
 local function pageCompanions()
   local p = newPage("Companions", "companions", "Arranged when you have them, never needed. Each is updated from its own page.")
-  local me = UnitName("player")
+  local me = UnitGUID("player")
   for _, c in ipairs(COMPANIONS) do
     local id = c[1]
     if C_AddOns.DoesAddOnExist(id) then
@@ -1193,7 +1312,7 @@ local function build()
   later:SetPoint("RIGHT", -157, 0)
   bar:Hide()
 
-  pageHome(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageCompanions(); pageNews(); pageAbout()
+  pageHome(); pageStarter(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageCompanions(); pageNews(); pageAbout()
   win.tabs = {}
   for i, p in ipairs(pages) do
     local t = CreateFrame("Button", nil, side)
@@ -1387,7 +1506,10 @@ ev:SetScript("OnEvent", function()
     WindwardUIDB.greeted = VERSION
     C_Timer.After(8, function()
       if seen then print(("|cff7cf29aWindwardUI|r is now version %s. /windward news shows what changed."):format(VERSION))
-      else print("|cff7cf29aWindwardUI|r is arranging your interface. /windward opens the options.") end
+      else
+        print("|cff7cf29aWindwardUI|r is arranging your interface. /windward opens the options.")
+        if not InCombatLockdown() and ns.ToggleMenu then ns.ToggleMenu("autopilot") end -- once, on a new install
+      end
     end)
   end
 end)

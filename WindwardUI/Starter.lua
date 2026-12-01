@@ -1,0 +1,324 @@
+-- Autopilot: for a first character, or whoever does not want to think about an interface. One press that turns on every extra, the addons that go with them, and settings that suit a first character.
+-- Only ever on the player's word, and it can be taken back.
+--
+--   * Addons cannot be downloaded from the game. What is installed is turned on, what is missing is listed.
+--   * Other addons save their settings as the game reloads, over anything changed before. So theirs are written then, after
+--     them. An addon that was off has no settings in memory: it gets its own with the next reload.
+--   * What was there before is kept, value by value, and put back by undo.
+--   * Nothing is made that is not there, except where an addon fills in the rest by itself (marked new).
+local ADDON, ns = ...
+
+-- folder, name, what it is for, page on CurseForge, and the folders that come with it
+ns.STARTER_ADDONS = {
+  { "EllesmereUI", "EllesmereUI", "Unit frames, action bars, chat, bags.", "ellesmereui", { "EllesmereUIActionBars", "EllesmereUINameplates",
+    "EllesmereUIUnitFrames", "EllesmereUICooldownManager", "EllesmereUIResourceBars", "EllesmereUIRaidFrames", "EllesmereUIDamageMeters",
+    "EllesmereUIAuraBuffReminders", "EllesmereUIQoL", "EllesmereUIForeverEssentials", "EllesmereUIBlizzardSkin", "EllesmereUIChat",
+    "EllesmereUIBags", "EllesmereUIQuestTracker" } },
+  { "Questie", "Questie", "Shows on the map where quests are.", "questie", { "QuestieDB" } },
+  { "ShortestPathForever", "Shortest Path Forever", "Leads you to the quest you follow.", "shortest-path-forever" },
+  { "OpenMap", "OpenMap", "A world map you can zoom.", "openmap" },
+  { "OpenMapMinimap", "OpenMap Minimap", "The same map as minimap.", "openmap-minimap" },
+  { "Spoken", "Spoken", "Reads quests and books aloud.", "spoken", { "SpokenAll", "Spoken_Quests", "Spoken_Places", "Spoken_Readables",
+    "Spoken_Bosses", "SpokenQuestsAudio", "SpokenQuestsAudioShared", "SpokenQuestsAudioGossip", "SpokenQuestsAudioAlliance",
+    "SpokenQuestsAudioHorde", "SpokenPlacesAudio", "SpokenReadablesAudio", "SpokenBossesAudio" } },
+  { "DialogueUI", "Dialogue UI", "Quest text as a page to read.", "dialogueui" },
+  { "Baganator", "Baganator", "Bags made for the controller.", "baganator", nil, true }, -- only with the controller interface
+  { "Leatrix_Plus", "Leatrix Plus", "Sells junk, repairs, loots faster.", "leatrix-plus" },
+}
+-- two addons for one job: the second steps aside for the first
+local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
+  { "EllesmereUI", "EllesmereUIMythicTimer" } }
+local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route" }
+local CVARS = {
+  { "cameraDistanceMaxZoomFactor", "2.6" }, { "cameraZoomSpeed", "20" }, { "showTimestamps", "%I:%M " },
+  { "nameplateShowEnemies", "1" }, { "nameplateShowFriendlyPlayers", "1" }, { "nameplateShowOnlyNameForFriendlyPlayerUnits", "1" },
+  { "nameplateShowClassColor", "1" }, { "nameplateShowFriendlyClassColor", "1" }, { "nameplateUseClassColorForFriendlyPlayerUnitNames", "1" },
+  { "GamepadShowPersistentInputLegend", "0" },
+}
+
+-- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
+local W = {}
+local function set(addon, var, path, value, new) W[#W + 1] = { addon, var, path, value, new } end
+for k in ("AutoSellJunk AutoSellShowSummary AutoRepairGear AutoRepairShowSummary FasterLooting HideErrorMessages DurabilityStatus "
+  .. "ShowFlightTimes FlightBarBackground FlightBarDestination FlightBarNextHop TipModEnable TipShowRank TipShowTarget "
+  .. "NoConfirmLoot NoDuelRequests AutoResNoCombat AutoAcceptRes EnhanceDressup DressupItemButtons DressupAnimControl "
+  .. "ShowTrainAllButton ShowWowheadLinks FasterMovieSkip ClassColFrames ClassColPlayer ClassColTarget HideMiniAddonButtons"):gmatch("%S+") do
+  set("Leatrix_Plus", "LeaPlusDB", { k }, "On", true)
+end
+set("Leatrix_Plus", "LeaPlusDB", { "FlightBarScale" }, 2, true)
+set("Leatrix_Plus", "LeaPlusDB", { "FirstRunMessageSeen" }, true, true)
+local q = "QuestieConfig"
+for k, v in pairs({ trackerEnabled = false, enableObjectives = false, iconTheme = "blizzard", trackerFontSizeHeader = 16, trackerFontSizeZone = 16,
+  trackerFontSizeQuest = 15, trackerFontSizeObjective = 14 }) do
+  set("Questie", q, { "profiles", "*", k }, v)
+end
+for k, n in pairs({ OBJECT = "object", EVENT = "event", LOOT = "loot", INTERACT = "interact", SLAY = "slay", TALK = "chatbubblegossipicon" }) do
+  set("Questie", q, { "profiles", "*", "ICON_" .. k }, "Interface\\Addons\\Questie\\Icons\\" .. n .. ".blp")
+end
+set("Questie", q, { "global", "tutorialObjectiveTypeChosen" }, true, true)
+for k, v in pairs({ focusedQuest = true, journey = true, journeyTracker = true, followRoads = true, minimapPins = true, mapPinRoutes = true }) do
+  set("ShortestPathForever", "ShortestPathForeverDB", { k }, v, true)
+end
+for k, v in pairs({ padView = true, padMap = false, reopenView = "player", zoneLevels = true, minimap = true }) do
+  set("OpenMap", "OpenMapDB", { "worldmap", k }, v, true)
+end
+for k, v in pairs({ shape = "square", size = 250, addonButtonsOpen = false, roundLayoutVersion = 1 }) do
+  set("OpenMapMinimap", "OpenMapMinimapDB", { k }, v, true)
+end
+local s = "SpokenSettings"
+set("Spoken", s, { "global", "Welcomed" }, true, true)
+set("Spoken", s, { "profiles", "*", "Contribute", "HideFeedback" }, true, true)
+for k, v in pairs({ autoplay = true, autoplaySubzones = true, autoplayExplored = true, voiceEnabled = true }) do
+  set("Spoken", s, { "profiles", "*", "Modules", "Places", k }, v)
+end
+for k, v in pairs({ autoplay = true, readWholeBook = true }) do set("Spoken", s, { "profiles", "*", "Modules", "Readables", k }, v) end
+set("Baganator", "BAGANATOR_CONFIG", { "Profiles", "*", "bag_icon_size" }, 46)
+-- EllesmereUI: the profile in use. Bars make room for the game's own controller bars; what matters in a fight shows in a fight.
+local E, EV, A = "EllesmereUI", "EllesmereUIDB", "@profile"
+set(E, EV, { "ppUIScaleAuto" }, false, true)
+set(E, EV, { "ppUIScale" }, 0.64, true)
+for b in ("MainBar Bar2 Bar3 Bar4 Bar5 Bar6 Bar7 Bar8 Bar9 Bar10 StanceBar PetBar"):gmatch("%S+") do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", b, "alwaysShowButtons" }, false)
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", b, "gamepadHideBar" }, true)
+end
+for u in ("player pet"):gmatch("%S+") do
+  local function uf(k, v) set(E, EV, { "profiles", A, "addons", "EllesmereUIUnitFrames", u, k }, v) end
+  uf("barVisibility", "mouseover")
+  uf("visibilityModes", { in_combat = true, mouseover = true })
+  uf("visibilityMatch", "any")
+  uf("showWhenHealthMissing", true)
+end
+set(E, EV, { "profiles", A, "addons", "EllesmereUIUnitFrames", "player", "castbarGamepadHide" }, true)
+for k in ("primary secondary health"):gmatch("%S+") do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", k, "visibility" }, "in_combat")
+end
+set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", "castBar", "gamepadHide" }, true)
+for i = 1, 3 do set(E, EV, { "profiles", A, "addons", "EllesmereUICooldownManager", "cdmBars", "bars", i, "barVisibility" }, "in_combat") end
+set(E, EV, { "profiles", A, "addons", "EllesmereUIDamageMeters", "dm", "visibility" }, "in_combat")
+for k, v in pairs({ bgAlpha = 0.15, hideBorders = true, sidebarVisibility = "mouseover", sidebarRight = true, idleFadeDelay = 30,
+  idleFadeStrength = 35, tabInnerPaddingX = 2 }) do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIChat", "chat", k }, v)
+end
+ns.STARTER_VALUES = W
+
+-------------------------------------------------------------------------------
+-- Writing and taking back
+-------------------------------------------------------------------------------
+local NONE = "\1none"
+local function same(a, b)
+  if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 1e-5 end
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+end
+-- calls fn(parent table, last key, the keys on the way) for every place a path stands for
+local function each(root, path, i, keys, new, fn)
+  local k = path[i]
+  if k == "@profile" then k = _G.EllesmereUIDB and _G.EllesmereUIDB.activeProfile end
+  if k == nil then return end
+  if k == "*" then
+    for key, v in pairs(root) do
+      if type(v) == "table" then
+        keys[i] = key
+        each(v, path, i + 1, keys, new, fn)
+      end
+    end
+    return
+  end
+  keys[i] = k
+  if i == #path then fn(root, k, keys) return end
+  if root[k] == nil and new then root[k] = {} end
+  if type(root[k]) == "table" then each(root[k], path, i + 1, keys, new, fn) end
+end
+
+-- at the moment the game saves: the settings of the addons that are loaded
+function ns.starterWrite()
+  local st = WindwardUIDB.starter
+  if type(st) ~= "table" or st.state ~= "on" or type(st.left) ~= "table" then return end
+  st.was = type(st.was) == "table" and st.was or {}
+  st.done = type(st.done) == "table" and st.done or {}
+  local ready = {}
+  for _, w in ipairs(W) do
+    local addon, var, path, value, new = unpack(w, 1, 5)
+    if st.left[addon] and ready[addon] == nil then
+      ready[addon] = C_AddOns.IsAddOnLoaded(addon) and type(_G[var]) == "table" or false
+    end
+    if ready[addon] then
+      each(_G[var], path, 1, {}, new, function(t, k, keys)
+        local id = var
+        for n = 1, #path do id = id .. "\2" .. tostring(keys[n]) end
+        if same(t[k], value) then return end -- set that way already: not ours to take back
+        if st.was[id] == nil then
+          local old = NONE
+          if t[k] ~= nil then old = ns.copyOf(t[k]) end
+          local way = {}
+          for n = 1, #path do way[n] = keys[n] end
+          st.was[id] = { var = var, way = way, old = old, now = ns.copyOf(value) }
+        end
+        t[k] = ns.copyOf(value)
+      end)
+    end
+  end
+  for addon in pairs(st.left) do
+    if ready[addon] or ready[addon] == nil and C_AddOns.IsAddOnLoaded(addon) then st.left[addon], st.done[addon] = nil, true end
+  end
+end
+
+-- undo, at the same moment: only what still is as it was set here
+function ns.starterUnwrite()
+  local st = WindwardUIDB.starter
+  if type(st) ~= "table" or st.state ~= "undo" then return end
+  for id, w in pairs(type(st.was) == "table" and st.was or {}) do
+    local t = type(w) == "table" and type(w.way) == "table" and _G[w.var]
+    if type(t) == "table" then
+      local n = #w.way
+      for i = 1, n - 1 do t = type(t) == "table" and t[w.way[i]] or nil end
+      if type(t) == "table" and same(t[w.way[n]], w.now) then
+        if w.old == NONE then t[w.way[n]] = nil else t[w.way[n]] = ns.copyOf(w.old) end
+      end
+      st.was[id] = nil
+    end
+  end
+  if next(st.was or {}) == nil then WindwardUIDB.starter = { state = "off" } end
+end
+
+local function installed(id) return C_AddOns.DoesAddOnExist(id) end
+function ns.starterMissing()
+  local t = {}
+  for _, a in ipairs(ns.STARTER_ADDONS) do if not installed(a[1]) then t[#t + 1] = a end end
+  return t
+end
+function ns.starterOn()
+  local st = WindwardUIDB.starter
+  return type(st) == "table" and st.state == "on"
+end
+-- addons that were off and get their settings with the next reload
+function ns.starterWaiting()
+  if not ns.starterOn() then return false end
+  for addon in pairs(WindwardUIDB.starter.left or {}) do if C_AddOns.IsAddOnLoaded(addon) then return true end end
+  return false
+end
+
+-- what came later: an addon installed since, an extra of a newer version
+function ns.starterKeep()
+  local st = WindwardUIDB.starter
+  if not ns.starterOn() then return end
+  for _, k in ipairs({ "left", "done", "opt" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
+  for _, k in ipairs(EXTRAS) do
+    if st.opt[k] == nil then
+      st.opt[k] = ns.on(k)
+      ns.set(k, true)
+    end
+  end
+  for _, a in ipairs(ns.STARTER_ADDONS) do
+    if not st.done[a[1]] and C_AddOns.IsAddOnLoaded(a[1]) then st.left[a[1]] = true end
+  end
+end
+
+-- chat in four tabs: what is near, the log, everything, the public channels. Only on windows as the game makes them.
+local NEAR = { "SAY", "EMOTE", "YELL", "MONSTER_SAY", "MONSTER_YELL", "MONSTER_EMOTE", "MONSTER_WHISPER", "MONSTER_BOSS_EMOTE",
+  "MONSTER_BOSS_WHISPER", "WHISPER", "BN_WHISPER", "BN_WHISPER_INFORM", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING",
+  "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER", "GUILD", "OFFICER" }
+local ALL = { "SYSTEM", "SAY", "EMOTE", "YELL", "WHISPER", "BN_WHISPER", "BN_WHISPER_INFORM", "PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER",
+  "RAID_WARNING", "GUILD", "OFFICER", "MONSTER_SAY", "MONSTER_YELL", "MONSTER_EMOTE", "MONSTER_WHISPER", "MONSTER_BOSS_EMOTE",
+  "MONSTER_BOSS_WHISPER", "ERRORS", "AFK", "DND", "IGNORED", "COMBAT_FACTION_CHANGE", "SKILL", "LOOT", "MONEY", "CHANNEL", "ACHIEVEMENT",
+  "GUILD_ACHIEVEMENT", "CURRENCY", "INSTANCE_CHAT", "INSTANCE_CHAT_LEADER" }
+local function stockChat()
+  if not (NUM_CHAT_WINDOWS and GetChatWindowInfo and FCF_OpenNewWindow and FCF_ResetChatWindows and ChatFrame_RemoveAllMessageGroups
+    and ChatFrame_AddMessageGroup and ChatFrame1 and GetChannelList) then return false end
+  if GetChatWindowInfo(1) ~= (GENERAL or "General") then return false end
+  for i = 3, NUM_CHAT_WINDOWS do
+    local name, _, _, _, _, _, isShown, _, docked = GetChatWindowInfo(i)
+    if name and name ~= "" and (isShown or docked) and name ~= (VOICE or "Voice") then return false end
+  end
+  return true
+end
+local function chatTabs()
+  local list, names = { GetChannelList() }, {}
+  for i = 2, #list, 3 do if type(list[i]) == "string" then names[#names + 1] = list[i] end end
+  local function fill(cf, groups, channels)
+    ChatFrame_RemoveAllMessageGroups(cf)
+    for _, g in ipairs(groups) do ChatFrame_AddMessageGroup(cf, g) end
+    for _, n in ipairs(names) do
+      if channels and cf.AddChannel then pcall(cf.AddChannel, cf, n)
+      elseif not channels and ChatFrame_RemoveChannel then pcall(ChatFrame_RemoveChannel, cf, n) end
+    end
+  end
+  FCF_SetWindowName(ChatFrame1, "Local")
+  fill(ChatFrame1, NEAR)
+  if ChatFrame2 then FCF_SetWindowName(ChatFrame2, "Log") end
+  local all, world = FCF_OpenNewWindow("All"), FCF_OpenNewWindow("World")
+  if all then fill(all, ALL, true) end
+  if world then fill(world, { "CHANNEL" }, true) end
+  if FCF_SelectDockFrame then FCF_SelectDockFrame(ChatFrame1) end
+end
+
+-- the one press. Ends with a reload the player makes.
+function ns.starterApply()
+  if InCombatLockdown() then return false end
+  local db = WindwardUIDB
+  local st = ns.starterOn() and db.starter or {}
+  for _, k in ipairs({ "was", "addons", "cvars", "opt" }) do st[k] = type(st[k]) == "table" and st[k] or {} end
+  st.state, st.left = "on", {}
+  db.starter = st
+  local me = UnitGUID("player")
+  local function state(id, on)
+    if not installed(id) then return end
+    local was = C_AddOns.GetAddOnEnableState(id, me) > 0
+    if was == on then return end
+    if st.addons[id] == nil then st.addons[id] = was end
+    if on then C_AddOns.EnableAddOn(id, me) else C_AddOns.DisableAddOn(id, me) end
+  end
+  for _, a in ipairs(ns.STARTER_ADDONS) do
+    if not a[6] then state(a[1], true) end -- the one for the controller follows the interface: Windows.lua
+    for _, id in ipairs(a[5] or {}) do state(id, true) end
+    if installed(a[1]) then st.left[a[1]] = true end
+  end
+  for _, p in ipairs(INSTEAD) do if installed(p[1]) then state(p[2], false) end end
+  C_AddOns.SaveAddOns()
+  for _, k in ipairs(EXTRAS) do
+    if st.opt[k] == nil then st.opt[k] = ns.on(k) end
+    ns.set(k, true)
+  end
+  ns.padAddons(ns.livePad())
+  for _, c in ipairs(CVARS) do
+    local now = C_CVar.GetCVar(c[1])
+    if now ~= nil and now ~= c[2] then
+      if st.cvars[c[1]] == nil then st.cvars[c[1]] = now end
+      pcall(SetCVar, c[1], c[2])
+    end
+  end
+  if not st.chat and stockChat() then
+    st.chat = true
+    local ok, err = pcall(chatTabs)
+    if not ok then ns.plog("starter chat " .. tostring(err)) end
+  end
+  return true
+end
+
+function ns.starterUndo()
+  if InCombatLockdown() or not ns.starterOn() then return false end
+  local st = WindwardUIDB.starter
+  local me = UnitGUID("player")
+  if st.opt and st.opt.padbags == false then ns.setPadBags(false) end
+  for id, was in pairs(st.addons or {}) do
+    if installed(id) then if was then C_AddOns.EnableAddOn(id, me) else C_AddOns.DisableAddOn(id, me) end end
+  end
+  C_AddOns.SaveAddOns()
+  for k, v in pairs(st.opt or {}) do ns.set(k, v) end
+  for k, v in pairs(st.cvars or {}) do pcall(SetCVar, k, v) end
+  if st.chat then pcall(FCF_ResetChatWindows) end
+  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done = "undo", nil, nil, nil, nil, nil, nil
+  return true
+end
+
+if not CreateFrame then return end
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_LOGOUT") -- a reload too
+ev:SetScript("OnEvent", function(_, e)
+  if e == "PLAYER_LOGIN" then ns.guard("starter", ns.starterKeep)() return end
+  ns.guard("starter", ns.starterWrite)()
+  ns.guard("starter", ns.starterUnwrite)()
+end)

@@ -51,11 +51,16 @@ function ns.livePad()
 end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
-local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false }
+local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false,
+  windows = false, padbags = false, sheathe = false, chatkey = false, route = false }
 local LABEL = {
   layout = "arrange the interface for this screen", xptop = "EllesmereUI XP bar on the top edge",
   focus = "with a controller, show only the focused quest",
   fonts = "your own fonts for the game's text",
+  windows = "with a controller, larger shop, bank, mail and bag windows", padbags = "with a controller, Baganator's bags",
+  sheathe = "with a controller, holding X sheathes or draws the weapon",
+  route = "with a controller, Shortest Path's route on OpenMap's map",
+  chatkey = "with a controller, LB + RB + A hides or shows the chat",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",
 }
 function ns.on(key)
@@ -70,7 +75,7 @@ function ns.set(key, v)
   WindwardUIDB.opt[key] = v
 end
 
-local PAGES = { home = "home", options = "layout", screens = "screens", elements = "elements", controller = "controller",
+local PAGES = { home = "home", autopilot = "autopilot", starter = "autopilot", options = "layout", screens = "screens", elements = "elements", controller = "controller",
   companions = "companions", share = "share", fonts = "fonts", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
 SlashCmdList.WINDWARDUI = function(msg)
@@ -103,6 +108,11 @@ SlashCmdList.WINDWARDUI = function(msg)
   elseif cmd == "undo" then
     print(ns.undoCode() and "WindwardUI: your layout from before is back." or "WindwardUI: nothing to take back.")
     ns.applyLayout("share")
+  elseif cmd == "hide" then
+    ns.toggleChat()
+    if ns.chatHidden() then print("WindwardUI: chat hidden. /windward hide brings it back.") end
+  elseif cmd == "weapon" then
+    ns.sheathe()
   elseif cmd == "refresh" and ns.applyLayout then
     pcall(ns.applyLayout, "refresh")
   else

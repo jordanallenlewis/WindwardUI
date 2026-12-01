@@ -32,7 +32,7 @@ function ns.openStore()
   if type(WindwardUIDB) ~= "table" then WindwardUIDB = {} end
   if type(WindwardUICharDB) ~= "table" then WindwardUICharDB = {} end
   local db = WindwardUIDB
-  for _, k in ipairs({ "opt", "screens", "padLog", "report", "want", "undo", "trips", "fonts" }) do
+  for _, k in ipairs({ "opt", "screens", "padLog", "report", "want", "undo", "trips", "fonts", "starter" }) do
     if db[k] ~= nil and type(db[k]) ~= "table" then db[k] = nil end
   end
   for k, s in pairs(db.screens or {}) do

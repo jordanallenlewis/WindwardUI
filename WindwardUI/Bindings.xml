@@ -2,4 +2,7 @@
 	<Binding name="WINDWARDUI_TOGGLE" category="WindwardUI">
 		WindwardUI_Toggle()
 	</Binding>
+	<Binding name="WINDWARDUI_CHAT" category="WindwardUI">
+		WindwardUI_ToggleChat()
+	</Binding>
 </Bindings>

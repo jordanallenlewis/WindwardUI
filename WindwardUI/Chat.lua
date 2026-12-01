@@ -1,0 +1,129 @@
+-- The chat, completely hidden and back: a key, /windward hide, or LB + RB + A with a controller. And the weapon sheathed or
+-- drawn by holding X (the attack button). The buttons are only listened to: what they do in the game, they keep doing.
+local _, ns = ...
+local livePad = ns.livePad
+
+-------------------------------------------------------------------------------
+-- Chat
+-------------------------------------------------------------------------------
+local function hiddenNow() return type(WindwardUICharDB) == "table" and WindwardUICharDB.chatHidden == true end
+local KEYS, kept = { "visibility", "visibilityModes", "visibilityMatch" }, nil
+-- EllesmereUI's chat hides itself, when told to. Its own settings are back before it saves them.
+local function euiChat()
+  local d = C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G._ECHAT_DB
+  local c = type(d) == "table" and type(d.profile) == "table" and d.profile.chat
+  return type(c) == "table" and _G.EllesmereUI and EllesmereUI.RequestVisibilityUpdate and c or nil
+end
+local function giveBack()
+  if not kept then return end
+  for _, k in ipairs(KEYS) do kept.cfg[k] = kept[k] end
+  kept = nil
+end
+local function euiHide(hide)
+  local c = euiChat()
+  if not c then return false end
+  if kept and kept.cfg ~= c then giveBack() end -- another profile
+  if hide and not kept then
+    kept = { cfg = c }
+    for _, k in ipairs(KEYS) do kept[k] = c[k]; c[k] = nil end
+    c.visibility = "never"
+    EllesmereUI.RequestVisibilityUpdate()
+  elseif not hide and kept then
+    giveBack()
+    EllesmereUI.RequestVisibilityUpdate()
+  end
+  return true
+end
+-- the game's chat: see-through
+local faded = {}
+local function each(fn)
+  for i = 1, NUM_CHAT_WINDOWS or 10 do
+    for _, n in ipairs({ "ChatFrame" .. i, "ChatFrame" .. i .. "Tab", "ChatFrame" .. i .. "EditBox" }) do if _G[n] then fn(_G[n]) end end
+  end
+  for _, n in ipairs({ "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton",
+    "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton" }) do if _G[n] then fn(_G[n]) end end
+end
+local function plainHide(hide)
+  if hide then
+    each(function(f)
+      if f:GetAlpha() > 0 then
+        if faded[f] == nil then faded[f] = f:GetAlpha() end
+        f:SetAlpha(0)
+      end
+    end)
+  elseif next(faded) then
+    for f, a in pairs(faded) do f:SetAlpha(a) end
+    faded = {}
+  end
+end
+-- someone is typing: shown for that long
+local function typing()
+  local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+  local n = f and f.GetName and f:GetName()
+  return type(n) == "string" and n:find("^ChatFrame%d+EditBox$") ~= nil
+end
+local function apply()
+  local hide = hiddenNow() and not typing()
+  if not euiHide(hide) then plainHide(hide) end
+end
+function ns.chatHidden() return hiddenNow() end
+function ns.toggleChat(v)
+  if type(WindwardUICharDB) ~= "table" then WindwardUICharDB = {} end
+  if v == nil then v = not hiddenNow() end
+  WindwardUICharDB.chatHidden = v or nil
+  ns.guard("chat", apply)()
+end
+function WindwardUI_ToggleChat() ns.toggleChat() end
+BINDING_NAME_WINDWARDUI_CHAT = "Hide or show the chat"
+C_Timer.NewTicker(0.2, ns.guard("chat", function() if hiddenNow() or kept or next(faded) then apply() end end))
+
+-------------------------------------------------------------------------------
+-- Weapon
+-------------------------------------------------------------------------------
+function ns.sheathe()
+  if type(ToggleSheath) ~= "function" then return end
+  local was = GetSheathState and GetSheathState()
+  ToggleSheath()
+  C_Timer.After(1.5, function() ns.plog("weapon " .. tostring(was) .. " -> " .. tostring(GetSheathState and GetSheathState())) end)
+end
+-- X means something else in a window: equip, bind
+local function inWindow()
+  local m = GamepadMode and GamepadMode.FrameControlsManager
+  return m and m.shownFrames and #m.shownFrames > 0
+end
+
+-------------------------------------------------------------------------------
+-- Buttons
+-------------------------------------------------------------------------------
+local HOLD = 0.45
+local down, press = {}, 0
+local f = CreateFrame("Frame", nil, UIParent)
+f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
+  down[b] = true
+  press = press + 1
+  if not livePad() then return end
+  local both = down.PADLSHOULDER and down.PADRSHOULDER
+  if b == "PAD3" and ns.on("sheathe") and not down.PADLSHOULDER and not down.PADRSHOULDER and not down.PADLTRIGGER
+    and not down.PADRTRIGGER and not InCombatLockdown() and not inWindow() then
+    local mine = press
+    C_Timer.After(HOLD, ns.guard("sheathe", function()
+      if down.PAD3 and press == mine and not InCombatLockdown() and not inWindow() then ns.sheathe() end
+    end))
+  elseif both and b == "PAD1" and ns.on("chatkey") then
+    ns.toggleChat()
+  elseif both and b == "PADDDOWN" and hiddenNow() then
+    ns.toggleChat(false) -- the game opens the chat with these
+  end
+end))
+f:SetScript("OnGamePadButtonUp", function(_, b) down[b] = nil end)
+local armed
+local function arm()
+  if armed or InCombatLockdown() then return end
+  armed = true
+  f:SetPropagateKeyboardInput(true)
+  f:EnableGamePadButton(true)
+end
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT", "ADDONS_UNLOADING" }) do pcall(f.RegisterEvent, f, e) end
+f:SetScript("OnEvent", function(_, e)
+  if e == "PLAYER_LOGOUT" or e == "ADDONS_UNLOADING" then giveBack() else C_Timer.After(1, arm) end
+end)

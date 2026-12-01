@@ -117,6 +117,7 @@ tinsert = table.insert
 function GetLocale() return "enUS" end
 function GetBuildInfo() return "1.60.1", "71139", "", 16001 end
 function UnitName() return "Tester" end
+function UnitGUID() return "Player-91-0" end
 function IsInGroup() return false end
 function IsMacClient() return false end
 function GetCVar() return "0" end
@@ -132,7 +133,7 @@ C_UI = { Reload = function() end }
 C_QuestLog = { IsOnQuest = function() return false end }
 C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end, SetSuperTrackedQuestID = function() end }
 C_AddOns = { GetAddOnMetadata = function(_, k) return k == "Version" and VERSION or nil end, IsAddOnLoaded = function() return false end,
-  DoesAddOnExist = function() return false end, GetNumAddOns = function() return 0 end }
+  DoesAddOnExist = function() return false end, SaveAddOns = function() end, GetAddOnEnableState = function() return 0 end, GetNumAddOns = function() return 0 end }
 InputUtil = { IsGamepadUIEnabled = function() return PAD or false end }
 Settings = { RegisterAddOnCategory = function() end, RegisterCanvasLayoutCategory = function() return {} end }
 UISpecialFrames, SlashCmdList = {}, {}

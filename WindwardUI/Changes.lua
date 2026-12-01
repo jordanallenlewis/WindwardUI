@@ -1,6 +1,15 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "1.2.0", "December 1, 2026", {
+    "Autopilot: for a first character, or if you would rather not think about it. One press turns on every extra and the addons that go with them, with settings that work well together. Can be taken back.",
+    "With a controller: larger shop, bank, mail, trainer and bag windows.",
+    "With a controller: Baganator's bags, on only with the controller interface.",
+    "With a controller: hold X to sheathe or draw the weapon.",
+    "Hide or show the chat: LB + RB + A, /windward hide, or a key of your choice.",
+    "With a controller: Shortest Path Forever's route on OpenMap's full-screen map.",
+    "Fixed: the switches on the Companions page did not reach your character.",
+  } },
   { "1.1.0", "December 1, 2026", {
     "Options window for mouse and controller: /windward, the game menu, or a key of your choice.",
     "Screens: each resolution is remembered with its own margin, size and layout. Made for streaming one PC to many devices.",

@@ -74,7 +74,7 @@ def start(name, db=None, pad=False):
     for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
         g.fire(*e)
     g.tick()
-    for page in ("home", "layout", "screens", "elements", "controller", "fonts", "share", "companions", "what's new", "about"):
+    for page in ("home", "autopilot", "layout", "screens", "elements", "controller", "fonts", "share", "companions", "what's new", "about"):
         ns.ToggleMenu(page)
         g.tick()
     for e in ("DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED"):
@@ -90,7 +90,7 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad", "fonts"):
+        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
     L, g, ns = start("guard")
@@ -104,6 +104,7 @@ def whole():
 OLD = {
     "1.0.0": '{ margin = 40, last = { pad = { W = 1600 } }, opt = { focus = false }, padLog = { "x" } }',
     "1.1.0": '{ schema = 2, opt = { xptop = true, el_buffs = false }, screens = { ["3840x2160"] = { margin = 30, scale = 0.64 } } }',
+    "1.2.0": '{ schema = 2, opt = { windows = true, padbags = true, route = true }, starter = { state = "on", left = { Questie = true }, done = {}, was = {}, opt = {}, addons = {}, cvars = {} } }',
 }
 ODD = {
     "from the future": "{ schema = 99, opt = { layout = true }, something = { 1 }, screens = {} }",
@@ -136,6 +137,52 @@ def settings():
     check(ns.margin() == 30 and ns.on("xptop") is True and ns.on("el_buffs") is False, "1.1.0: settings changed")
     L, g, ns = start("future", ODD["from the future"])
     check(g.WindwardUIDB.schema == 99 and g.WindwardUIDB.something is not None, "newer settings were touched")
+
+
+# ---- Autopilot: on, written, taken back
+def autopilot():
+    L, g, ns = start("autopilot", pad=True)
+    L.execute("""
+      HAVE = { Questie = false, Leatrix_Plus = true, EllesmereUI = true, EllesmereUIMinimap = true, EllesmereUIBags = true, OpenMapMinimap = true, Baganator = false, Syndicator = false }
+      C_AddOns.DoesAddOnExist = function(i) return HAVE[i] ~= nil end
+      C_AddOns.GetAddOnEnableState = function(i) return HAVE[i] and 2 or 0 end
+      C_AddOns.EnableAddOn = function(i) HAVE[i] = true end
+      C_AddOns.DisableAddOn = function(i) HAVE[i] = false end
+      C_AddOns.IsAddOnLoaded = function(i) return i == "Leatrix_Plus" or i == "EllesmereUI" end
+      LeaPlusDB = { AutoSellJunk = "Off", Mine = 1 }
+      EllesmereUIDB = { activeProfile = "A", ppUIScale = 1, profiles = { A = { addons = { EllesmereUIChat = { chat = { bgAlpha = 1 } } } }, B = {} } }
+      function GetCVar() return "1" end
+    """)
+    check(ns.starterApply() is True, "autopilot does not start")
+    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "padbags")), "autopilot: an extra is off")
+    check(g.HAVE["Questie"] and not g.HAVE["EllesmereUIMinimap"], "autopilot: addons")
+    check(g.HAVE["Baganator"] and not g.HAVE["EllesmereUIBags"], "autopilot: controller bags")
+    g.fire("PLAYER_LOGOUT")
+    chat = g.EllesmereUIDB.profiles.A.addons.EllesmereUIChat.chat
+    check(g.LeaPlusDB.AutoSellJunk == "On" and g.LeaPlusDB.Mine == 1 and chat.bgAlpha == 0.15, "autopilot: values not written")
+    check(g.EllesmereUIDB.profiles.A.addons.EllesmereUIUnitFrames is None, "autopilot made a module's settings")
+    left = dict(g.WindwardUIDB.starter.left.items())
+    check("Leatrix_Plus" not in left and "Questie" in left, f"autopilot: left {left}")
+    chat.bgAlpha = 0.5  # changed by the player since
+    check(ns.starterUndo() is True, "autopilot cannot be taken back")
+    g.fire("PLAYER_LOGOUT")
+    check(g.LeaPlusDB.AutoSellJunk == "Off" and g.LeaPlusDB.FasterLooting is None and g.EllesmereUIDB.ppUIScale == 1, "autopilot: values not put back")
+    check(chat.bgAlpha == 0.5, "autopilot: undo overwrote the player's own change")
+    check(not g.HAVE["Questie"] and g.HAVE["EllesmereUIMinimap"] and g.HAVE["EllesmereUIBags"] and not g.HAVE["Baganator"], "autopilot: addons not put back")
+    check(not ns.on("xptop") and g.WindwardUIDB.starter.state == "off", "autopilot: extras not put back")
+    for db in ("5", "{ state = 'on' }", "{ state = 'on', left = 3, was = 4, opt = 'x', done = 7 }", "{ state = 'undo', was = { a = 5, b = { var = 'nope', way = { 1 } } } }"):
+        L, g, ns = start("autopilot " + db, "{ schema = 2, starter = " + db + " }")
+        g.fire("PLAYER_LOGOUT")
+        log = list(g.WindwardUIDB.padLog.values()) if g.WindwardUIDB.padLog else []
+        check(not any("ERR" in x for x in log), "autopilot " + db + ": " + "; ".join(x for x in log if "ERR" in x))
+    check(abs(ns.windowScale(340, 444, 1600, 1200) - 1.5) < 1e-6 and ns.windowScale(1500, 1100, 1600, 1200) == 1, "window scale")
+    pieces, last = ns.routePieces(L.eval("{ { walk = true, way = { { 0, 0 }, { 1, 0 }, { 1, 1 } } }, { from = { 1, 1 }, to = { 2, 2 } } }"), L.eval("function(p) return p[1], p[2] end"))
+    check(len(list(pieces.values())) == 3 and last[1] == 2, "route pieces")
+    L, g, ns = start("chat")
+    ns.toggleChat(); g.tick()
+    check(ns.chatHidden() is True, "chat not hidden")
+    ns.toggleChat()
+    check(ns.chatHidden() is False, "chat not back")
 
 
 # ---- codes. These may be posted anywhere, so they work for ever; never change one.
@@ -269,7 +316,7 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, fonts, settings, codes, solver):
+for part in (package, whole, fonts, settings, autopilot, codes, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)
