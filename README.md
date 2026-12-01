@@ -17,6 +17,7 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 
 - EllesmereUI's XP bar on the top edge
 - With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
+- Fonts: typeface, size, outline and color for each kind of game text
 - Follow the device in use: switch between the keyboard and controller interface by picking one up
 
 ## The options window
@@ -27,7 +28,8 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 | --- | --- |
 | ![Home](docs/home.png) | ![Screens](docs/screens.png) |
 | ![Layout](docs/layout.png) | ![Elements](docs/elements.png) |
-| ![Share](docs/share.png) | ![Companions](docs/companions.png) |
+| ![Fonts](docs/fonts.png) | ![Share](docs/share.png) |
+| ![Companions](docs/companions.png) | |
 
 ## Install
 

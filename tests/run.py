@@ -74,7 +74,7 @@ def start(name, db=None, pad=False):
     for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
         g.fire(*e)
     g.tick()
-    for page in ("home", "layout", "screens", "elements", "controller", "share", "companions", "what's new", "about"):
+    for page in ("home", "layout", "screens", "elements", "controller", "fonts", "share", "companions", "what's new", "about"):
         ns.ToggleMenu(page)
         g.tick()
     for e in ("DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED"):
@@ -90,7 +90,7 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad"):
+        for k in ("xptop", "focus", "map", "autopad", "fonts"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
     L, g, ns = start("guard")
@@ -112,6 +112,15 @@ ODD = {
                     " want = { buffs = { 9, 1, 0 / 0, 2 }, tip = 4 } }",
     "not a table": "7",
 }
+
+
+def fonts():
+    L, g, ns = start("fonts", "{ schema = 2, opt = { fonts = true }, fonts = { chat = { file = 'x', size = 1e9, color = { 'a', 2 }, flags = 'EVIL' }, quest = 5 } }")
+    f = ns.fontSet("chat")
+    check(f.size == 180 and f.flags is None and f.color[2] == 1, "damaged font settings are used")
+    for name, group in {"ChatFontNormal": "chat", "GameTooltipText": "tooltip", "QuestFont": "quest", "SystemFont_Huge1": "titles", "ZoneTextFont": "zone",
+                        "NumberFontNormal": "numbers", "SomethingNew": "interface", "SystemFont_NamePlate": "plates"}.items():
+        check(ns.fontGroup(name) == group, f"{name} is in {ns.fontGroup(name)}")
 
 
 def settings():
@@ -260,7 +269,7 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, settings, codes, solver):
+for part in (package, whole, fonts, settings, codes, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

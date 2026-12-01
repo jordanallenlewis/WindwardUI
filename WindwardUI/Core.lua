@@ -51,15 +51,17 @@ function ns.livePad()
 end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
-local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false }
+local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false }
 local LABEL = {
   layout = "arrange the interface for this screen", xptop = "EllesmereUI XP bar on the top edge",
   focus = "with a controller, show only the focused quest",
+  fonts = "your own fonts for the game's text",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",
 }
 function ns.on(key)
   local o = WindwardUIDB and WindwardUIDB.opt
-  local v = o and o[key]
+  local v
+  if type(o) == "table" then v = o[key] end
   if type(v) ~= "boolean" then return DEFAULT[key] end
   return v
 end
@@ -69,7 +71,7 @@ function ns.set(key, v)
 end
 
 local PAGES = { home = "home", options = "layout", screens = "screens", elements = "elements", controller = "controller",
-  companions = "companions", share = "share", news = "what's new", about = "about" }
+  companions = "companions", share = "share", fonts = "fonts", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
 SlashCmdList.WINDWARDUI = function(msg)
   if msg:match("^%s*$") and ns.ToggleMenu then C_Timer.After(0.2, function() ns.ToggleMenu() end) return end

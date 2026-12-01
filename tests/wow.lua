@@ -22,8 +22,8 @@ function M.Hide(o) local was = o._shown; o._shown = false; if was and o._scripts
 function M.SetShown(o, v) if v then o:Show() else o:Hide() end end
 function M.SetScript(o, n, f) o._scripts[n] = f end
 function M.HookScript(o, n, f) o._scripts[n] = o._scripts[n] or f end
-function M.RegisterEvent(o, e) events[e] = events[e] or {}; events[e][o] = true end
-function M.UnregisterEvent(o, e) if events[e] then events[e][o] = nil end end
+function M.RegisterEvent(o, e) events[e] = events[e] or {}; table.insert(events[e], o) end
+function M.UnregisterEvent(o, e) for i, x in ipairs(events[e] or {}) do if x == o then table.remove(events[e], i) end end end
 function M.SetSize(o, w, h) o._w, o._h = w, h end
 function M.SetWidth(o, w) o._w = w end
 function M.SetHeight(o, h) o._h = h end
@@ -105,7 +105,7 @@ function tick()
 end
 function fire(e, ...)
   local list = {}
-  for o in pairs(events[e] or {}) do list[#list + 1] = o end
+  for _, o in ipairs(events[e] or {}) do list[#list + 1] = o end
   for _, o in ipairs(list) do if o._scripts.OnEvent then o._scripts.OnEvent(o, e, ...) end end
 end
 PIXELS = { 3840, 2160 }

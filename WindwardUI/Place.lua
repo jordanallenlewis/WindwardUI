@@ -9,7 +9,7 @@ local GAP = 10
 ns.ENGINE = 1
 
 -- s: sizes {w,h} of the elements that exist; obs = rectangles to keep clear of; ring = {w,h,low,high,half}: visible
--- part of the controller's ability ring relative to the frame's bottom and centre; cluster and units = rectangles at
+-- part of the controller's ability ring relative to the frame's bottom and center; cluster and units = rectangles at
 -- their base position. Returns rectangles plus the vertical shifts of the cluster and of the unit frames.
 -- keep: places from an older engine's layout (see ENGINE); each is used again as long as nothing is in the way.
 -- want: places made by hand or from a layout code (Share.lua); the free place nearest to each is used.
@@ -97,7 +97,7 @@ function ns.solve(W, H, M, s, keep, want)
   local top = H
   if s.xp then top = top - s.xp[2]; fixed("xp", C - s.xp[1] / 2, top, s.xp[1], s.xp[2]) end
   if s.rep then top = top - s.rep[2] - 1; fixed("rep", C - s.rep[1] / 2, top, s.rep[1], s.rep[2]) end
-  -- bottom centre: the ability ring on the edge (controller), the cooldown cluster resting on it
+  -- bottom center: the ability ring on the edge (controller), the cooldown cluster resting on it
   local ringL, ringTop = C, nil
   if s.ring then
     local y = M - s.ring.low
@@ -142,7 +142,7 @@ function ns.solve(W, H, M, s, keep, want)
     reserve(m[1], m[2], m[3], m[4])
   end
   if s.quest then reserve(s.quest[1], s.quest[2], s.quest[3], s.quest[4]) end
-  -- buffs and debuffs in the middle under the bars on the top edge where they can be centred, else beside the minimap
+  -- buffs and debuffs in the middle under the bars on the top edge where they can be centered, else beside the minimap
   local side, ay, x, y = math.min(mmTop, top - 6, H - M), nil, nil, nil
   ay = s.auraMiddle and top - 8 or side
   for _, k in ipairs({ "buffs", "debuffs" }) do
@@ -382,7 +382,7 @@ local function obstacles(mine)
 end
 
 -- EllesmereUI's aura bars: the icons sit in a container the size of what is shown. Held by its middle instead of its
--- corner, they are centred whatever their number, in combat too. Addons may not read where a container is, nor hook it
+-- corner, they are centered whatever their number, in combat too. Addons may not read where a container is, nor hook it
 -- without tainting the game's own aura code, so it is only told where to be: after each arranging, and after a fight.
 local function auraBox(bar)
   if not (bar and bar:IsVisible()) then return end

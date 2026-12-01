@@ -292,9 +292,9 @@ local function toggle(page, title, note, get, set, x, w, h)
   if not x or x > 0 then page.y = page.y + (h or ROW) + 10 end
   return r
 end
-local function slider(page, title, note, lo, hi, step, unit, get, set)
-  local r = row(page, ROW, title, note)
-  r.note:SetPoint("RIGHT", r, "RIGHT", -300, 0)
+local function slider(page, title, note, lo, hi, step, unit, get, set, h)
+  local r = row(page, h or ROW, title, not h and note or nil)
+  if r.note then r.note:SetPoint("RIGHT", r, "RIGHT", -300, 0) end
   local value = text(r, 15, C.leaf, "", true)
   value:SetPoint("RIGHT", -18, 0)
   value:SetWidth(56); value:SetJustifyH("RIGHT")
@@ -328,7 +328,7 @@ local function slider(page, title, note, lo, hi, step, unit, get, set)
   end
   r:EnableMouseWheel(true)
   r:SetScript("OnMouseWheel", function(self, d) self:Step(d) end)
-  page.y = page.y + ROW + 10
+  page.y = page.y + (h and h + 8 or ROW + 10)
   return r
 end
 local function opt(page, key, title, note, live)
@@ -555,6 +555,202 @@ local function pagePad()
   opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.")
   opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.")
   opt(p, "autopad", "Follow the device in use", "A controller button, or W A S D, switches. Reloads, never in combat.")
+end
+
+-- a row with a value to step through, or to pick from a list
+local picker
+local function pick(owner, list, current, set)
+  if not picker then
+    picker = card(win, 300, 10)
+    picker:SetFrameLevel(win:GetFrameLevel() + 50)
+    picker:EnableMouse(true)
+    picker:EnableMouseWheel(true)
+    tint(picker.bg, C.side)
+    picker.lines = {}
+    for i = 1, 11 do
+      local b = CreateFrame("Button", nil, picker)
+      b:SetSize(286, 32)
+      b:SetPoint("TOPLEFT", 7, -7 - (i - 1) * 33)
+      shape(b, "round", C.hover, "HIGHLIGHT"):SetAlpha(1)
+      b.fs = text(b, 15, C.text)
+      b.fs:SetPoint("LEFT", 12, 0); b.fs:SetPoint("RIGHT", -8, 0)
+      b.fs:SetWordWrap(false)
+      b:SetScript("OnClick", function(self) picker:Hide(); picker.set(self.i) end)
+      picker.lines[i] = b
+    end
+    function picker:Draw()
+      for i, b in ipairs(self.lines) do
+        local e = self.list[i + self.at]
+        b.i = i + self.at
+        b:SetShown(e ~= nil)
+        if e then
+          if not (e.file and b.fs:SetFont(e.file, 15, "")) then b.fs:SetFont(REG, 15, "") end
+          b.fs:SetText(e[1])
+          if b.fs:GetStringWidth() < 1 then b.fs:SetFont(REG, 15, "") b.fs:SetText(e[1]) end -- a typeface without these letters
+          b.fs:SetTextColor(unpack(b.i == self.current and C.leaf or C.text))
+        end
+      end
+    end
+    picker:SetScript("OnMouseWheel", function(self, d)
+      self.at = math.max(0, math.min(math.max(0, #self.list - #self.lines), self.at - d * 3))
+      self:Draw()
+    end)
+    win:HookScript("OnHide", function() picker:Hide() end)
+  end
+  if picker:IsShown() and picker.owner == owner then picker:Hide() return end
+  picker.owner, picker.list, picker.current, picker.set = owner, list, current, set
+  picker.at = math.max(0, math.min(current - 5, #list - #picker.lines))
+  picker:SetHeight(14 + math.min(#list, #picker.lines) * 33)
+  picker:ClearAllPoints()
+  picker:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4)
+  picker:Draw()
+  picker:Show()
+end
+local FH = 56
+local function choice(page, title, list, get, set)
+  local r = row(page, FH, title)
+  local v = text(r, 15, C.leaf, "", true)
+  v:SetPoint("RIGHT", -58, 0)
+  local function at()
+    local l, now = list(), get()
+    for i, e in ipairs(l) do if e.value == now then return i, l end end
+    return 1, l
+  end
+  local function to(i)
+    local _, l = at()
+    set(l[(i - 1) % #l + 1].value)
+    if page.onShow then page.onShow() end
+  end
+  function r:Refresh()
+    local i, l = at()
+    v:SetText(l[i][1])
+  end
+  function r:Step(d) to(at() + d) end
+  function r:Act() self:Step(1) end
+  for _, d in ipairs({ -1, 1 }) do
+    local b = CreateFrame("Button", nil, r)
+    b:SetSize(38, FH)
+    b:SetPoint("RIGHT", d > 0 and -8 or -8, 0)
+    if d < 0 then b:SetPoint("RIGHT", v, "LEFT", -4, 0) end
+    local fs = text(b, 18, C.dim, d < 0 and "<" or ">", true)
+    fs:SetPoint("CENTER")
+    b:SetScript("OnEnter", function() fs:SetTextColor(unpack(C.text)) end)
+    b:SetScript("OnLeave", function() fs:SetTextColor(unpack(C.dim)) end)
+    b:SetScript("OnClick", function() r:Step(d) end)
+  end
+  r:SetScript("OnClick", function() local i, l = at(); pick(r, l, i, to) end)
+  page.y = page.y + FH + 8
+  return r
+end
+
+local COLORS = { false, { 1, 1, 1 }, { 1, 0.82, 0 }, { 1, 0.788, 0.29 }, { 0.486, 0.949, 0.604 }, { 0.35, 0.8, 1 }, { 0.75, 0.6, 1 }, { 1, 0.45, 0.6 },
+  { 1, 0.35, 0.3 }, { 0.65, 0.65, 0.65 }, { 0.1, 0.1, 0.1 } }
+local function pageFonts()
+  local p = newPage("Fonts", "fonts", "The game's own text, group by group. An extra, off until you turn it on.")
+  local group = "interface"
+  local function apply(needsReload)
+    if ns.on("fonts") then ns.applyFonts() end
+    if needsReload then markDirty() end
+  end
+  toggle(p, "Use my fonts", "Off puts every group back to the game's own.", function() return ns.on("fonts") end, function(v)
+    ns.set("fonts", v)
+    ns.applyFonts()
+  end)
+  local function groups()
+    local t = {}
+    for _, g in ipairs(ns.FONT_GROUPS) do t[#t + 1] = { g[2], value = g[1] } end
+    table.sort(t, function(a, b) return a[1] < b[1] end)
+    return t
+  end
+  local files
+  local function list()
+    if not files then
+      files = {}
+      for _, f in ipairs(ns.fontList()) do files[#files + 1] = { f[1], value = f[2], file = f[2] } end
+    end
+    return files
+  end
+  local function engineText() return group == "names" or group == "plates" or group == "combat" end
+  choice(p, "Text", groups, function() return group end, function(v) group = v end)
+  choice(p, "Typeface", list, function() return ns.fontSet(group).file end, function(v) ns.setFont(group, "file", v); apply(engineText()) end)
+  local sr = slider(p, "Size", "", 60, 180, 5, "%", function() return ns.fontSet(group).size or 100 end, function(v)
+    ns.setFont(group, "size", v ~= 100 and v or nil)
+    apply()
+    if p.show then p.show() end
+  end, FH)
+  choice(p, "Outline", function()
+    return { { "As in the game" }, { "None", value = "" }, { "Thin", value = "OUTLINE" }, { "Thick", value = "THICKOUTLINE" } }
+  end, function() return ns.fontSet(group).flags end, function(v) ns.setFont(group, "flags", v); apply() end)
+  -- color: a few to step through, or any from the game's color wheel
+  local cr = row(p, FH, "Color")
+  local dots = {}
+  local function same(a, b) return a and b and math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) < 0.02 end
+  local function set(c) ns.setFont(group, "color", c and { c[1], c[2], c[3] } or nil); apply(); p.onShow() end
+  local any = button(cr, "Any", 62, nil, function()
+    local c = ns.fontSet(group).color or { 1, 1, 1 }
+    if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
+    local before = ns.fontSet(group).color
+    ColorPickerFrame:SetupColorPickerAndShow({ r = c[1], g = c[2], b = c[3],
+      swatchFunc = function() local r, g, b = ColorPickerFrame:GetColorRGB(); set({ r, g, b }) end, cancelFunc = function() set(before) end })
+    ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+  end)
+  any:SetPoint("RIGHT", -10, 0)
+  for i = #COLORS, 1, -1 do
+    local b = CreateFrame("Button", nil, cr)
+    b:SetSize(26, 26)
+    b:SetPoint("RIGHT", any, "LEFT", -8 - (#COLORS - i) * 31, 0)
+    local ring = art(b, "knob", "BACKGROUND")
+    ring:SetAllPoints()
+    local dot = art(b, "knob", "ARTWORK")
+    dot:SetPoint("TOPLEFT", 3, -3); dot:SetPoint("BOTTOMRIGHT", -3, 3)
+    tint(dot, COLORS[i] or C.card)
+    if not COLORS[i] then
+      local fs = text(b, 13, C.dim, "x", true)
+      fs:SetPoint("CENTER", 0, 1)
+    end
+    b.ring = ring
+    b:SetScript("OnClick", function() set(COLORS[i]) end)
+    dots[i] = b
+  end
+  local function colorAt()
+    local c = ns.fontSet(group).color
+    if not c then return 1 end
+    for i, x in ipairs(COLORS) do if x and same(x, c) then return i end end
+  end
+  function cr:Step(d) set(COLORS[((colorAt() or 1) - 1 + d) % #COLORS + 1]) end
+  function cr:Act() self:Step(1) end
+  p.y = p.y + FH + 8
+  -- how it looks
+  local f = card(p, CW, 86)
+  f:SetPoint("TOPLEFT", 0, -p.y)
+  local sample = text(f, 18, C.text)
+  sample:SetPoint("LEFT", 20, 10); sample:SetPoint("RIGHT", -190, 10)
+  sample:SetWordWrap(false)
+  local note = text(f, 12, C.dim)
+  note:SetPoint("BOTTOMLEFT", 20, 12)
+  local back = button(f, "Reset this text", 150, nil, function()
+    if WindwardUIDB.fonts then WindwardUIDB.fonts[group] = nil end
+    apply(engineText())
+    p.onShow()
+  end)
+  back:SetPoint("RIGHT", -18, 0)
+  p.rows[#p.rows + 1] = back
+  function p.show()
+    local s = ns.fontSet(group)
+    if not sample:SetFont(s.file or STANDARD_TEXT_FONT, math.min(30, 18 * (s.size or 100) / 100), s.flags or "") then
+      sample:SetFont(STANDARD_TEXT_FONT, 18, "")
+    end
+    sample:SetText("The wind fills every sail 0123")
+    sample:SetTextColor(unpack(s.color or C.text))
+    note:SetText(engineText() and "The typeface here takes effect after a reload or at the next login." or "Text with a color of its own, like item quality, keeps it.")
+    local at = colorAt()
+    for i, b in ipairs(dots) do tint(b.ring, i == at and C.leaf or C.off) end
+  end
+  p.onShow = function()
+    for _, r in ipairs(p.rows) do if r.Refresh then r:Refresh() end end
+    p.show()
+  end
+  sr.page = p
 end
 
 -- a layout as one line of text
@@ -997,12 +1193,12 @@ local function build()
   later:SetPoint("RIGHT", -157, 0)
   bar:Hide()
 
-  pageHome(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageShare(); pageCompanions(); pageNews(); pageAbout()
+  pageHome(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageCompanions(); pageNews(); pageAbout()
   win.tabs = {}
   for i, p in ipairs(pages) do
     local t = CreateFrame("Button", nil, side)
     t:SetSize(SIDE - 24, 42)
-    t:SetPoint("TOPLEFT", 12, -TOP - 8 - (i - 1) * 46)
+    t:SetPoint("TOPLEFT", 12, -TOP - 8 - (i - 1) * 45)
     local hl = shape(t, "round", C.card, "HIGHLIGHT")
     hl:SetAlpha(0.6)
     t.bg = shape(t, "round", C.card)
