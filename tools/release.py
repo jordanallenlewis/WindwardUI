@@ -46,8 +46,7 @@ def get(url, **headers):
 
 
 def curseforge(path):
-    key = os.environ.get("CF_API_KEY", "").strip("Feff 
-")
+    key = os.environ.get("CF_API_KEY", "").strip("﻿ \r\n")
     if not key:
         print("no CF_API_KEY: not uploaded to CurseForge")
         return
