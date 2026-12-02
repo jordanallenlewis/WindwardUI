@@ -896,7 +896,15 @@ local function thin()
 end
 C_Timer.NewTicker(1, ns.guard("thin", thin))
 ns.hear("comfort", function() C_Timer.After(0.5, function() ns.applyLayout("size") end) end)
-ns.hear("chatSize", function() if done then C_Timer.After(0.8, function() ns.applyLayout("changed") end) end end)
+-- the chat grew or went back: arranged anew in the same transition as the chat (Stage.lua), what it moves out of sight first
+local function moving()
+  local list = {}
+  for f in pairs(placed) do list[#list + 1] = f end
+  for f in pairs(base) do if not placed[f] then list[#list + 1] = f end end
+  for _, f in ipairs(ns.stage.followers()) do list[#list + 1] = f end
+  return list
+end
+ns.hear("chatSize", function() if done then ns.glide(moving(), function() ns.applyLayout("changed") end, "layout") end end)
 ns.hear("scaling", release)
 ns.hear("screen", function() replay(true) end)
-ns.hear("restedChanged", function() if done then C_Timer.After(0.2, function() ns.applyLayout("changed") end) end end)
+ns.hear("restedChanged", function() if done then ns.glide(moving(), function() ns.applyLayout("changed") end, "layout") end end)

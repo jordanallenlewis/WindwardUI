@@ -111,8 +111,11 @@ function stage.vote(f, reason, level, seconds)
   end
   if r.votes[reason] == level then return end
   r.votes[reason] = level
-  r.goal = stage.lowest(r.votes) or 1
-  r.seconds = snap(f) and 0 or seconds or 0
+  local goal = stage.lowest(r.votes) or 1
+  -- on its way there already: no slower for being asked again (a frame that goes as they sit down, and is moved meanwhile)
+  local s = snap(f) and 0 or seconds or 0
+  if goal == r.goal and r.now ~= goal then s = math.min(s, r.seconds) end
+  r.goal, r.seconds = goal, s
   if r.seconds <= 0 or r.secret then
     r.now = r.goal
     show(f, r)
@@ -159,22 +162,32 @@ stage.turn = turn
 -- in. A second move before the first is done takes its place. Instant where fading cannot be seen or cannot be done:
 -- not shown, out of sight already, in a fight, or with no timer (the tests).
 stage.OUT, stage.IN = 0.09, 0.14
--- A second change of the same thing before the first is done is made with it, after it, under the same fade. Each glide has
--- its own say, so two at once on one frame (a move and a new size) do not let it come back before both are made.
-local gliding, made = {}, 0
+-- One transition for whatever changes at once: a change asked for while another is fading out is made with it, after it,
+-- under the same fade, whatever it is for (sitting down by a fire grows the chat, moves the card and arranges the rest: one
+-- fade out, all of it made, one fade in). A change asked for while the changes are being made is made right then: what it
+-- moves is out of sight already. Each transition has its own say, so a frame in two does not come back before both are made.
+local gliding, made, open, making = {}, 0, nil, false
+function stage.busy() return open ~= nil or making end
+-- frames that are moved whenever the layout is (the rested mark at the XP bar, the focused quest): out of sight with it
+local followers = setmetatable({}, { __mode = "k" })
+function stage.follows(f) if f then followers[f] = true end end
+function stage.followers() local t = {} for f in pairs(followers) do t[#t + 1] = f end return t end
 function stage.glide(frames, apply, key)
   if type(frames) ~= "table" then return apply() end
   if frames.GetObjectType then frames = { frames } end
-  key = key or frames[1]
+  key = key or frames[1] or apply
   local seen = {}
   for _, f in ipairs(frames) do
     -- all-or-nothing frames would blink: they move as they are
     if f and f.IsVisible and f:IsVisible() and not snap(f) and stage.own(f) > 0.05 and not stage.hidden(f) then seen[#seen + 1] = f end
   end
-  local g = gliding[key]
+  -- asked for while the changes are being made: made right then, unless it would be seen (then it has its own fade)
+  if making and #seen == 0 then return apply() end
+  local g = gliding[key] or open
   if g then -- already on its way out: this is made too, after what was asked before
     local before = g.apply
     g.apply = function() before(); apply() end
+    gliding[key] = g
     for _, f in ipairs(seen) do
       if not g.has[f] then g.has[f] = true; g.frames[#g.frames + 1] = f; stage.vote(f, g.reason, 0, stage.OUT) end
     end
@@ -182,14 +195,17 @@ function stage.glide(frames, apply, key)
   end
   if #seen == 0 or (InCombatLockdown and InCombatLockdown()) or not (C_Timer and C_Timer.After) then return apply() end
   made = made + 1
-  g = { apply = apply, frames = seen, has = {}, reason = "glide" .. made }
-  gliding[key] = g
+  g = { apply = apply, frames = seen, has = {}, reason = "glide" .. made, key = key }
+  gliding[key], open = g, g
   for _, f in ipairs(seen) do g.has[f] = true; stage.vote(f, g.reason, 0, stage.OUT) end
   -- made once all of it is out of sight (not on a clock: a frame can start its fade a moment late), or soon anyway
   local since = GetTime()
   local function done()
-    gliding[key] = nil
+    for k, v in pairs(gliding) do if v == g then gliding[k] = nil end end
+    if open == g then open = nil end
+    making = true
     local ok, err = pcall(g.apply)
+    making = false
     if not ok and ns.plog then ns.plog("glide ERR " .. tostring(err)) end
     for _, f in ipairs(g.frames) do stage.vote(f, g.reason, nil, stage.IN) end
   end

@@ -15,6 +15,7 @@ if not CreateFrame then return end
 local T = ns.theme
 local C = T.C
 local f = CreateFrame("Frame", "WindwardUIRested", UIParent)
+ns.stage.follows(f) -- placed after the layout: out of sight with it as it changes
 f:SetFrameStrata("LOW")
 f:Hide()
 T.native(f)

@@ -681,6 +681,17 @@ local function watch()
       if not was.vis and vis and a > 0.5 then note(POPINS, "in " .. name(o) .. STEP, ("%s came at once at %.2f"):format(name(o), a)) end
       if was.vis and not vis and was.a > 0.5 then note(POPINS, "out " .. name(o) .. STEP, ("%s went at once from %.2f"):format(name(o), was.a)) end
     end
+    -- every change seen, for the scenes that ask how things move together
+    if TIMELINE and was and not o._exempt then
+      local moved = (r == nil) ~= (was.r == nil) or (r and was.r and math.max(math.abs(r[1] - was.r[1]), math.abs(r[2] - was.r[2]),
+        math.abs(r[3] - was.r[3]), math.abs(r[4] - was.r[4])) > 0.5)
+      local faded = math.abs((vis and a or 0) - (was.vis and was.a or 0)) > 0.004
+      if moved or faded then
+        local n = name(o)
+        TIMELINE[n] = TIMELINE[n] or {}
+        table.insert(TIMELINE[n], NOW)
+      end
+    end
     last[o] = { r = r, a = a, vis = vis }
     -- WindwardUI's own frames stay on the screen
     if r and a > 0.05 and o._parent == UIParent and o._name and o._name:find("^WindwardUI") then

@@ -367,9 +367,11 @@ local function grow(on)
   ns.emit("chatSize")
 end
 ns.answer("chatBig", function() return big end)
-ns.hear("social", function(on) if on ~= due.on then due = { on = on, at = GetTime() + (on and 0.5 or 2) } end end)
+-- at once, with everything else that changes as they sit down or stand up (one transition, Stage.lua); a fight holds it
+-- until it is over
+ns.hear("social", function(on) due.on = on; if (big ~= nil) ~= on then ns.guard("chat", grow)(on) end end)
 C_Timer.NewTicker(0.5, ns.guard("chat", function()
-  if due.on ~= nil and (big ~= nil) ~= due.on and GetTime() > due.at then grow(due.on) end
+  if due.on ~= nil and (big ~= nil) ~= due.on then grow(due.on) end
 end))
 local ears = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGOUT", "ADDONS_UNLOADING" }) do pcall(ears.RegisterEvent, ears, e) end

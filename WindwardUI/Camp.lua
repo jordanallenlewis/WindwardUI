@@ -593,6 +593,7 @@ function show(state, f)
     ns.glide(card, function()
       card.applying, card.shape = true, shape
       show(state, f)
+      put() -- its new size has its place in the same transition
       card.applying = false
     end, "camp card")
     return
@@ -658,6 +659,8 @@ local fade = CreateFrame("Frame")
 fade:Hide()
 fade:SetScript("OnUpdate", ns.guard("camp", function(self, dt)
   local to = card.want and 1 or 0
+  -- coming in with whatever else is changing (Stage.lua): it waits for that to be made, then comes in with it
+  if to > card.level and ns.stage.busy() then return end
   card.level = to > card.level and math.min(to, card.level + dt * 6) or math.max(to, card.level - dt * 5)
   card:SetAlpha(card.level)
   if card.level == to then

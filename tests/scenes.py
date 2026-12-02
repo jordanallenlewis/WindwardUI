@@ -690,7 +690,75 @@ def chatfit():
             G.clean("")
 
 
-PARTS = [smoke, camp, prompt, rest, screens, chatfit, fuzz]
+def spans(timeline, gap=0.12):
+    """each frame's changes, as runs of steps close together: (start, end)"""
+    out = {}
+    for n, ts in timeline.items():
+        ts = sorted(ts.values())
+        runs = [[ts[0], ts[0]]]
+        for t in ts[1:]:
+            if t - runs[-1][1] <= gap:
+                runs[-1][1] = t
+            else:
+                runs.append([t, t])
+        out[n] = runs
+    return out
+
+
+# what changes on its own clock, not the interface's: the world's light at a fire
+UNISON_OWN = ("WindwardUICampLight",)
+
+
+def together(name, timeline, what):
+    s = {n: r for n, r in spans(timeline).items() if not any(x in n for x in UNISON_OWN)}
+    if not s:
+        check(False, f"{name}: nothing changed {what}")
+        return
+    for n, runs in s.items():
+        check(len(runs) == 1, f"{name}: {n} changed {len(runs)} times {what}: " + ", ".join(f"{a:.2f}-{b:.2f}" for a, b in runs))
+    first = min(r[0][0] for r in s.values())
+    last = max(r[-1][1] for r in s.values())
+    late = sorted((r[0][0] - first, n) for n, r in s.items() if r[0][0] - first > 0.2)
+    check(not late, f"{name}: not with the rest {what}: " + ", ".join(f"{n} +{d:.2f}s" for d, n in late))
+    check(last - first <= 0.8, f"{name}: {what} took {last - first:.2f}s from first to last change")
+
+
+def unison():
+    """sitting down at a fire, and standing up: whatever changes, changes together, in one transition"""
+    for screen in ("16:9", "deck"):
+        for pad in (True, False):
+            name = f"unison {screen} {'pad' if pad else 'kbm'}"
+            G = Game(name, pad, screen, opts={"camp": True, "rest": True, "prompt": True, "rested": True})
+            g = G.g
+            g.aura("player", NEAR)
+            for n, yards in (("Ana", 4), ("Bram", 7)):
+                tok = g.addPlayer(n, G.L.table_from({"range": yards}))[0]
+                g.aura(tok, NEAR)
+            G.run(12)  # by the fire, settled
+            g.TIMELINE = G.L.table()
+            g.aura("player", WARM, G.L.table_from({"expirationTime": g.NOW + 600, "duration": 600}))
+            G.run(6)
+            together(name, g.TIMELINE, "sitting down")
+            g.TIMELINE = G.L.table()
+            g.unaura("player", WARM)
+            g.WORLD.moving = True
+            G.run(0.5)
+            g.WORLD.moving = False
+            G.run(8)
+            together(name, g.TIMELINE, "standing up")
+            # straight to the fire and down by it, the card not there yet
+            g.unaura("player", NEAR)
+            G.run(30)
+            g.TIMELINE = G.L.table()
+            g.aura("player", NEAR)
+            g.aura("player", WARM, G.L.table_from({"expirationTime": g.NOW + 600, "duration": 600}))
+            G.run(6)
+            together(name, g.TIMELINE, "sitting straight down")
+            g.TIMELINE = None
+            G.clean("")
+
+
+PARTS = [smoke, camp, prompt, rest, screens, chatfit, unison, fuzz]
 
 
 def main(only=None):
