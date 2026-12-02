@@ -13,7 +13,7 @@ local function register()
       description = "WindwardUI places every addon's frames for the screen you are on and sets them up to work together.",
       pages = { "Screen", "Setup" },
       buildPage = function(page, parent, y0)
-        local W, y, h = E.Widgets, y0, 0
+        local W, y, h, _ = E.Widgets, y0, 0, nil
         local quiet = E.IsSearchPrebuild and E.IsSearchPrebuild()
         local function act(fn) return function() if not quiet then fn() end end end
         if page == "Screen" then
