@@ -48,8 +48,8 @@ local CVAR_REV = 3
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
 -- rev: since when; what an addon has had already is not written again
-local REV = { EllesmereUI = 2 }
-local function set(addon, var, path, value, new, rev) W[#W + 1] = { addon, var, path, value, new, rev or 1 } end
+local REV = { EllesmereUI = 3, Embers = 2 }
+local function set(addon, var, path, value, new, rev, when) W[#W + 1] = { addon, var, path, value, new, rev or 1, when } end
 local function had(st, addon)
   local d = st.done[addon]
   return d == true and 1 or tonumber(d) or 0
@@ -89,8 +89,8 @@ end
 for k, v in pairs({ autoplay = true, readWholeBook = true }) do set("Spoken", s, { "profiles", "*", "Modules", "Readables", k }, v) end
 set("BetterForeverXP", "BetterForeverXPDB", { "locked" }, true, true)
 -- Embers: the fire is for company. The camera holds still, chat and names stay.
-set("Embers", "EmbersDB", { "rotateSpeed" }, 0)
-set("Embers", "EmbersDB", { "socialMode" }, true)
+set("Embers", "EmbersDB", { "rotateSpeed" }, 0, nil, 2)
+set("Embers", "EmbersDB", { "socialMode" }, true, nil, 2)
 set("Baganator", "BAGANATOR_CONFIG", { "Profiles", "*", "bag_icon_size" }, 46)
 -- EllesmereUI: the profile in use. Bars make room for the game's own controller bars; what matters in a fight shows in a fight.
 local E, EV, A = "EllesmereUI", "EllesmereUIDB", "@profile"
@@ -112,6 +112,9 @@ for k in ("primary secondary health"):gmatch("%S+") do
   set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", k, "visibility" }, "in_combat")
 end
 set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", "castBar", "gamepadHide" }, true)
+-- one XP bar: with Better Forever XP there, EllesmereUI's own stays off
+set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", "XPBar", "barVisibility" }, "never", nil, 3,
+  function() return C_AddOns.IsAddOnLoaded("BetterForeverXP") end)
 for i = 1, 3 do set(E, EV, { "profiles", A, "addons", "EllesmereUICooldownManager", "cdmBars", "bars", i, "barVisibility" }, "in_combat") end
 set(E, EV, { "profiles", A, "addons", "EllesmereUIDamageMeters", "dm", "visibility" }, "in_combat")
 for k, v in pairs({ bgAlpha = 0.15, hideBorders = true, sidebarVisibility = "mouseover", sidebarRight = true, idleFadeDelay = 30,
@@ -193,11 +196,11 @@ function ns.starterWrite()
   -- a size of the player's own in EllesmereUI stands
   local sized = type(_G.EllesmereUIDB) == "table" and _G.EllesmereUIDB.ppUIScaleAuto == false
   for _, w in ipairs(W) do
-    local addon, var, path, value, new, rev = unpack(w, 1, 6)
+    local addon, var, path, value, new, rev, when = unpack(w, 1, 7)
     if st.left[addon] and ready[addon] == nil then
       ready[addon] = C_AddOns.IsAddOnLoaded(addon) and type(_G[var]) == "table" or false
     end
-    if ready[addon] and rev > had(st, addon) and not (sized and path[1]:find("^ppUIScale")) then
+    if ready[addon] and rev > had(st, addon) and not (sized and path[1]:find("^ppUIScale")) and (not when or when()) then
       each(_G[var], path, 1, {}, new, function(t, k, keys)
         local id = var
         for n = 1, #path do id = id .. "\2" .. tostring(keys[n]) end
