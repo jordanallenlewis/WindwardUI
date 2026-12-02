@@ -26,6 +26,7 @@ local function wayFrame(k, any)
   if type(d) == "table" and (type(d[k .. "X"]) == "number" or d[k] == false) then return end
   if not f:IsMouseEnabled() then return f end -- it is being dragged otherwise
 end
+ns.wayFrame = wayFrame
 local PADONLY = { ring = true, rolls = true }
 local function frameOf(k, any)
   if not any and ns.on("el_" .. k) == false then return end -- left to the player

@@ -85,10 +85,11 @@ local TITLES = {
   blessed = { "Warmed by the fire", "%s left" },
 }
 -- who is near: other players whose name is seen
-local function people()
+local MANYPEOPLE = 4
+local function people(before)
   local t, had = {}, {}
   local function add(u)
-    if #t >= 3 or not UnitExists(u) or not UnitIsPlayer(u) or UnitIsUnit(u, "player") or not UnitIsFriend("player", u) then return end
+    if #t >= MANYPEOPLE or not UnitExists(u) or not UnitIsPlayer(u) or UnitIsUnit(u, "player") or not UnitIsFriend("player", u) then return end
     local n = UnitName(u)
     if type(n) ~= "string" or issecretvalue and issecretvalue(n) or had[n] then return end
     had[n] = true
@@ -105,24 +106,33 @@ local function people()
       if u then add(u) end
     end
   end)
-  return t
+  -- who was there stays where they were, so a name is not gone from under the finger
+  local seen, out = {}, {}
+  for _, n in ipairs(t) do seen[n] = true end
+  for _, n in ipairs(before or {}) do if seen[n] then out[#out + 1] = n; seen[n] = false end end
+  for _, n in ipairs(t) do if seen[n] then out[#out + 1] = n end end
+  return out
 end
 local function emote(token, who)
   local fn = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
   if fn then pcall(fn, token, who) end
 end
+-- the chat opens with a greeting written, and the player sends it (or not)
 local function say()
   local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
   if ns.toggleChat and ns.chatHidden and ns.chatHidden() then ns.toggleChat(false) end
-  if open then pcall(open, "/s ") end
+  local who = card and card.who
+  if open then pcall(open, who and ("/s Hi %s! "):format(who) or "/s ") end
 end
-local ROW = { { "Sit", function() emote("SIT") end, true }, { "Wave", function() emote("WAVE", card and card.who) end },
-  { "Say hello", say } }
+local function to(token) return function() emote(token, card and card.who) end end
+-- what can be done: with "near", only before sitting down
+local ROW = { { "Sit", function() emote("SIT") end, true }, { "Wave", to("WAVE") }, { "Cheer", to("CHEER") }, { "Bow", to("BOW") },
+  { "Hug", to("HUG") }, { "Say hi", say } }
 local function build()
   card = CreateFrame("Frame", "WindwardUICamp", UIParent)
   card:Hide()
   card:SetFrameStrata("MEDIUM")
-  card:SetSize(340, 124)
+  card:SetSize(400, 140)
   card:EnableMouse(true)
   T.solidify(card, T.native(card))
   card.title = T.gameText(card, 19, C.title)
@@ -132,7 +142,7 @@ local function build()
   local back = card:CreateTexture(nil, "ARTWORK")
   back:SetColorTexture(0, 0, 0, 0.6)
   back:SetPoint("TOPLEFT", 18, -43)
-  back:SetSize(304, 6)
+  back:SetSize(364, 6)
   card.bar = card:CreateTexture(nil, "ARTWORK", nil, 1)
   card.bar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
   card.bar:SetVertexColor(C.warm[1], C.warm[2], C.warm[3])
@@ -140,23 +150,43 @@ local function build()
   card.bar:SetHeight(6)
   card.back = back
   card.near = T.gameText(card, 14, C.quiet)
-  card.near:SetPoint("TOPLEFT", 18, -57)
-  card.near:SetWidth(304)
+  card.near:SetPoint("TOPLEFT", 18, -64)
+  card.near:SetWidth(364)
   card.near:SetWordWrap(false)
   card.buttons = {}
   for i, r in ipairs(ROW) do
-    card.buttons[i] = T.gameButton(card, r[1], 70, r[2])
+    card.buttons[i] = T.gameButton(card, r[1], 56, r[2])
   end
-  -- with a controller: hold Y to reach the buttons
+  -- who it is for: one button a person, the one picked stays lit
+  card.people = {}
+  for i = 1, MANYPEOPLE do
+    local b = T.gameButton(card, "", 86, function() card.who = card.names[i]; card:Mark() end)
+    b:Hide()
+    card.people[i] = b
+  end
+  -- with a controller: hold Y to reach the buttons; up and down go between the people and what to do
   card:SetScript("OnGamePadButtonDown", function(self, b)
-    if b == "PADDLEFT" then at = math.max(1, at - 1) elseif b == "PADDRIGHT" then at = math.min(#self.shown, at + 1)
-    elseif b == "PAD1" then self.shown[at]:Act()
+    local list = self.row == 1 and self.whoShown or self.shown
+    if b == "PADDLEFT" then at = math.max(1, at - 1) elseif b == "PADDRIGHT" then at = math.min(#list, at + 1)
+    elseif b == "PADDUP" and #self.whoShown > 0 then self.row, at = 1, 1
+    elseif b == "PADDDOWN" then self.row, at = 2, 1
+    elseif b == "PAD1" then
+      if list[at] then list[at]:Act() end
+      if self.row == 1 then self.row, at = 2, 1 end
     else ns.campFocus(false) return end
     self:Mark()
   end)
   function card:Mark()
-    for i, b in ipairs(self.shown or {}) do b:Mark(self.focus and i == at) end
+    for i, b in ipairs(self.shown or {}) do b:Mark(self.focus and self.row == 2 and i == at) end
+    for i, b in ipairs(self.whoShown or {}) do
+      local picked = self.names[i] == self.who
+      b:Mark(picked or self.focus and self.row == 1 and i == at)
+      -- the one picked in the game's gold, the others plain
+      local n = self.names[i]
+      if n then b:SetText(picked and ("|cffffd100%s|r"):format(n) or ("|cffb8b8b8%s|r"):format(n)) end
+    end
   end
+  card.names, card.whoShown, card.row = {}, {}, 2
   card:RegisterEvent("PLAYER_REGEN_DISABLED")
   card:SetScript("OnEvent", function() ns.campFocus(false); card:Hide(); card.level = 0 end)
 end
@@ -168,7 +198,7 @@ function ns.campFocus(on)
     looked = GetTime()
     card:Show()
   end
-  card.focus, at = on, 1
+  card.focus, at, card.row = on, 1, 2
   if not InCombatLockdown() then
     card:EnableGamePadButton(on)
     pcall(card.SetPropagateKeyboardInput, card, not on)
@@ -183,12 +213,12 @@ local function lay(state)
     b:SetShown(on)
     if on then shown[#shown + 1] = b end
   end
-  local x, w = 18, (304 - 8 * (#shown - 1)) / #shown
+  local x, w = 18, (364 - 6 * (#shown - 1)) / #shown
   for _, b in ipairs(shown) do
     b:SetWidth(w)
     b:ClearAllPoints()
     b:SetPoint("BOTTOMLEFT", x, 13)
-    x = x + w + 8
+    x = x + w + 6
   end
   card.shown, at = shown, math.min(at, #shown)
   card:Mark()
@@ -213,6 +243,48 @@ local function put()
   card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
 end
 
+-- Sitting by the fire, the rest of the interface goes: only the chat and this card stay. Standing up or a fight brings it back.
+local KEEP = { chat = true, tip = true, rolls = true, alerts = true, errors = true }
+local fireList, fireAt, fading = {}, -99, false
+local function fireFrames()
+  if GetTime() < fireAt then return fireList end
+  fireAt, fireList = GetTime() + 3, {}
+  local seen, cat = {}, ns.catalog
+  local function add(f)
+    if type(f) == "table" and f.SetAlpha and not seen[f] and f ~= card and f ~= light and f ~= UIParent then
+      seen[f] = true
+      fireList[#fireList + 1] = f
+    end
+  end
+  pcall(function()
+    for k, list in pairs(ns.NAMES) do if not KEEP[k] then for _, n in ipairs(list) do add(_G[n]) end end end
+    for _, n in ipairs(cat.ALSO) do add(_G[n]) end
+    local like = { unpack(cat.ALSO_LIKE) }
+    like[#like + 1] = "^OpenMapMinimap" -- the minimap and what floats over its edge
+    for _, g in pairs(cat.REST) do
+      for _, n in ipairs(g.names or {}) do add(_G[n]) end
+      for _, l in ipairs(g.like or {}) do like[#like + 1] = l end
+    end
+    add(_G.SuperTrackedFrame)
+    add(_G.Minimap) -- what other addons pin to the minimap
+    if ns.wayFrame then add(ns.wayFrame("arrow", true)) end
+    for _, f in ipairs({ UIParent:GetChildren() }) do
+      local n = not f:IsForbidden() and f:GetName()
+      if n and cat.like(n, like) then add(f) end
+    end
+  end)
+  return fireList
+end
+local function fireFade(sitting)
+  if sitting then
+    for _, f in ipairs(fireFrames()) do ns.stage.vote(f, "fire", 0, 1.5) end
+    fading = true
+  elseif fading then
+    for _, f in ipairs(fireList) do ns.stage.vote(f, "fire", nil, InCombatLockdown() and 0 or 0.3) end
+    fading = false
+  end
+end
+
 local mem, was = {}, nil
 local names, namesAt = {}, -99
 local function show(state, f)
@@ -230,11 +302,29 @@ local function show(state, f)
   card.note:SetText(s)
   card.bar:SetShown(state == "warming" and left ~= nil)
   card.back:SetShown(state == "warming" and left ~= nil)
-  if state == "warming" and left then card.bar:SetWidth(math.max(1, 304 * math.min(1, math.max(0, 1 - left / 60)))) end
-  if GetTime() - namesAt > 4 then names, namesAt = people(), GetTime() end -- a line that can be read
-  card.who = names[1]
-  card.near:SetText(ns.livePad() and not card.focus and "Hold Y to greet" .. (names[1] and " " .. names[1] or "")
-    or #names > 0 and "Near you: " .. table.concat(names, ", ") or "")
+  if state == "warming" and left then card.bar:SetWidth(math.max(1, 364 * math.min(1, math.max(0, 1 - left / 60)))) end
+  if GetTime() - namesAt > 4 then names, namesAt = people(names), GetTime() end -- a row that can be read
+  local picked = false
+  for _, n in ipairs(names) do picked = picked or n == card.who end
+  if not picked then card.who = names[1] end
+  card.names = names
+  local whoShown, x, w = {}, 18, (364 - 6 * (MANYPEOPLE - 1)) / MANYPEOPLE
+  for i, b in ipairs(card.people) do
+    local n = names[i]
+    b:SetShown(n ~= nil)
+    if n then
+      b:SetWidth(w)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", x, -57)
+      x = x + w + 6
+      whoShown[#whoShown + 1] = b
+    end
+  end
+  card.whoShown = whoShown
+  if card.row == 1 and #whoShown == 0 then card.row, at = 2, 1 end
+  card.near:SetText(#names == 0 and "No one near yet" or "")
+  card.near:SetShown(#names == 0)
+  card:Mark()
   if card.laid ~= (state == "near") then
     card.laid = state == "near"
     lay(state)
@@ -280,7 +370,9 @@ local function work()
   was, atFire = state, state
   goal = state and LIGHT[state] or 0
   if goal > 0 or swell > 0 then light:Show() end
-  ns.emit("social", state == "warming" or state == "fireside" or state == "blessed")
+  local sitting = state == "warming" or state == "fireside" or state == "blessed"
+  ns.emit("social", sitting)
+  fireFade(sitting and not InCombatLockdown())
   if not state then saying, saidUntil = nil, 0 end
   if state and state ~= saying then
     -- from warm to blessed to sitting on: one thing, said once
@@ -313,6 +405,7 @@ local function work()
   end
   -- what is not seen takes no clicks
   for _, b in ipairs(card.buttons) do b:EnableMouse(want) end
+  for _, b in ipairs(card.people) do b:EnableMouse(want) end
   card:EnableMouse(want)
 end
 ns.answer("campBlessed", function() return was == "blessed" end)
