@@ -66,7 +66,7 @@ ns.adapter {
 | Dialogue UI | (window: room around it) | none, obstacle only |
 | Shortest Path Forever | compass, arrow | `ShortestPathForeverDB` |
 | Better Forever XP | XP bar | `BetterForeverXPDB` |
-| Baganator, Leatrix Plus | (windows, settings) | recipe only |
+| Baganator, Leatrix Plus, Lucid, Embers, Forever Interact | (windows, settings) | recipe only |
 | Blizzard (no addon) | Edit Mode frames | never written: obstacles only |
 
 Frames no adapter knows are obstacles.
@@ -104,7 +104,7 @@ Unchanged from 3.x: letters are measured in minutes of arc (16 for text that is 
 | Knowledge | `Catalog`, `Devices` | every element once (key, kind, whether it can yield); every kind of screen |
 | Policy | `Comfort`, `Solve` | pure: how large, where. No game calls |
 | Adapters | `Adapters/*` | the only files that know another addon |
-| Effect | `Detect`, `Measure`, `Write`, `Screens`, `Share`, `Rest` | read what is there, write positions and settings, fade while resting |
+| Effect | `Detect`, `Measure`, `Write`, `Screens`, `Share` | read what is there, write positions and settings |
 | Shell | `Setup`, `Guard`, `Changes`, `Menu`, `Plugin`, `Welcome`, `Commands` | the one press, checks, the options window, the EllesmereUI section, `/windward` |
 
 `tests/run.py` (`layers`) fails when a file outside `Adapters/` names another addon's frame or saved variable.
@@ -120,25 +120,12 @@ Unchanged from 3.x: letters are measured in minutes of arc (16 for text that is 
 | Windows | EllesmereUI windows, BlizzMove |
 | Focus | Questie's tracker |
 | Place (pinning frames) | `Write`, through each addon's own positions |
-| Campfires | **WindwardUI Campfires**, its own addon |
-| Prompt (the button to press) | **WindwardUI Prompt**, its own addon |
-| Route (Shortest Path on OpenMap's map) | **WindwardUI Route**, its own addon |
+| Campfires | [Embers – Campfire Addon](https://www.curseforge.com/wow/addons/emberscampfire): firelight, UI fade, ember countdown. What it lacks (the fire's despawn timer, who is near) goes to it as a contribution |
+| Route on OpenMap's map | [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever) does it itself with OpenMap enabled |
+| Rest (fade while resting) | [Lucid](https://github.com/even512/Lucid): fades each element unless a condition brings it back; resting and capital city are conditions |
+| Prompt (the button to press) | [Forever Interact](https://www.curseforge.com/wow/addons/forever-interact) marks the soft-interact target; the missing key glyph is offered to it, or to ConsolePort |
 
-The three new addons live in this repository and are released with it. Setup turns them on like any other addon it knows.
-
-`Rest` stays: EllesmereUI's visibility rules know combat, mouseover and group, not inns and cities. It sets the EllesmereUI visibility where one fits and fades the rest itself, with the 3.x rules below.
-
-## Rest
-
-Away while resting and nothing is going on for 4 seconds. Combat, a hostile target, a spell, a held trigger or modifier, a spell on the cursor or Edit Mode brings everything back at once.
-
-| Group | Stays while |
-| --- | --- |
-| Buffs | one is about to run out |
-| Debuffs | there is one |
-| Player and pet | health changed in the last seconds |
-| Target | there is one |
-| Action buttons | below level 6, or someone to talk to |
+Before anything new is built, the steward rule applies to WindwardUI itself: look for an addon that does it or nearly does it, and set that one up or contribute to it.
 
 ## From 3.x
 
