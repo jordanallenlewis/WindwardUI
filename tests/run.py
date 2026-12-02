@@ -694,10 +694,10 @@ def camera():
         z = m[0].situationSettings.cvarsZoomBased.test_cameraOverShoulder
         pts = list(z.points.values())
         check(z.enabled and pts[0].value > 0 and pts[-1].value == 0, "camera: not over the shoulder up close and centred far out")
-        # a third closer than the Gamepad UI's usual distance (about 6), and still in the shoulder part of the curve
+        # half the Gamepad UI's usual distance (about 6), close over the shoulder, in the shoulder part of the curve
         v = m[0].viewZoom
-        check(v and v.enabled and v.viewZoomType == "zoom" and v.zoomType == "set" and 3.5 <= v.zoomValue <= 4.5
-              and v.zoomValue <= pts[1].zoom, "camera: not a third closer")
+        check(v and v.enabled and v.viewZoomType == "zoom" and v.zoomType == "set" and 2.5 <= v.zoomValue <= 3.5
+              and v.zoomValue <= pts[1].zoom, "camera: not close over the shoulder")
     g.fire("PLAYER_ENTERING_WORLD")
     for _ in range(4):
         g.tick()
