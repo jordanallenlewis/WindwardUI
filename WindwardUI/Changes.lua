@@ -1,6 +1,11 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.0", "December 1, 2026", {
+    "Simpler. /windward opens one small card with one button. All options are behind it, on fewer pages with fewer lines.",
+    "The card at a campfire says less: how long, who is near, and a button to say hello.",
+    "The first question is shorter.",
+  } },
   { "3.0.0", "December 1, 2026", {
     "Sizes for your eyes: with Autopilot, how large the interface and its text are follows how large the screen is and how far away people sit from it. Monitors, laptops, TVs, tablets, handhelds, phones.",
     "iPhone and iPhone Duo (closed and open) over Moonlight: recognized by their resolution. Nothing goes under the camera or into the round corners, what can be missed steps aside, and text that is read grows the most.",

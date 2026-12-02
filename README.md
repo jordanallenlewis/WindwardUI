@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/hero.png" alt="WindwardUI: change screens, not settings"></p>
 
-**Change screens, not settings.** WindwardUI is a World of Warcraft Forever addon that arranges, scales and spaces your interface for the screen you are on. Ultrawide monitor, 4K TV, laptop, tablet stream or handheld: the same interface, in place, every time.
+**Simple. Dynamic. Immersive.** WindwardUI is a World of Warcraft Forever addon that arranges, scales and spaces your interface for the screen you are on. Ultrawide monitor, 4K TV, laptop, tablet stream or handheld: the same interface, in place, every time.
 
 ![The same interface on four aspect ratios](docs/shapes.png)
 
@@ -49,7 +49,6 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 | ![Home](docs/home.png) | ![Screens](docs/screens.png) |
 | ![Layout](docs/layout.png) | ![Elements](docs/elements.png) |
 | ![Fonts](docs/fonts.png) | ![Share](docs/share.png) |
-| ![Companions](docs/companions.png) | |
 
 ## Install
 

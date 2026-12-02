@@ -685,12 +685,6 @@ function ns.placedByHand()
   end
   return t
 end
--- for the options window: the layout as it would be now, without moving anything
-function ns.preview()
-  if not InCombatLockdown() then capture() end
-  local W, H, s = UIParent:GetWidth(), UIParent:GetHeight(), measure()
-  return ns.solve(W, H, ns.margin(), s, (older(W, H)), ns.wants()), s.obs, s, W, H
-end
 -- whether everything still fits at another interface size, on a screen of this many pixels
 function ns.fitsAt(v, pw, ph, dense)
   home()

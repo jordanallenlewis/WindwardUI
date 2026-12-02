@@ -79,10 +79,10 @@ end))
 -------------------------------------------------------------------------------
 local card, at = nil, 1
 local TITLES = {
-  near = { "A campfire is close", "Sit by it for a minute to share what its camp gives." },
-  warming = { "By the campfire", "Stay seated. The camp's gifts are yours in %s." },
-  fireside = { "By the campfire", "The camp's gifts are with you for %s." },
-  blessed = { "Warmed by the fire", "The camp's gifts are with you for %s." },
+  near = { "A campfire is close", "Sit down by it." },
+  warming = { "By the campfire", "Stay seated: %s" },
+  fireside = { "By the campfire", "%s left" },
+  blessed = { "Warmed by the fire", "%s left" },
 }
 -- who is near: other players whose name is seen
 local function people()
@@ -117,36 +117,32 @@ local function say()
   if open then pcall(open, "/s ") end
 end
 local ROW = { { "Sit", function() emote("SIT") end, true }, { "Wave", function() emote("WAVE", card and card.who) end },
-  { "Cheer", function() emote("CHEER", card and card.who) end }, { "Dance", function() emote("DANCE", card and card.who) end }, { "Say hello", say } }
+  { "Say hello", say } }
 local function build()
   card = CreateFrame("Frame", "WindwardUICamp", UIParent)
   card:Hide()
   card:SetFrameStrata("MEDIUM")
-  card:SetSize(430, 148)
+  card:SetSize(340, 124)
   card:EnableMouse(true)
   T.solidify(card, T.native(card))
   card.title = T.gameText(card, 19, C.title)
-  card.title:SetPoint("TOPLEFT", 20, -14)
-  card.rest = T.gameText(card, 14, C.quiet)
-  card.rest:SetPoint("TOPRIGHT", -20, -18)
-  card.note = T.gameText(card, 15, C.plain)
-  card.note:SetPoint("TOPLEFT", 20, -42)
+  card.title:SetPoint("TOPLEFT", 18, -14)
+  card.note = T.gameText(card, 14, C.quiet)
+  card.note:SetPoint("TOPRIGHT", -18, -17)
   local back = card:CreateTexture(nil, "ARTWORK")
   back:SetColorTexture(0, 0, 0, 0.6)
-  back:SetPoint("TOPLEFT", 20, -67)
-  back:SetSize(390, 8)
+  back:SetPoint("TOPLEFT", 18, -43)
+  back:SetSize(304, 6)
   card.bar = card:CreateTexture(nil, "ARTWORK", nil, 1)
   card.bar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
   card.bar:SetVertexColor(C.warm[1], C.warm[2], C.warm[3])
   card.bar:SetPoint("TOPLEFT", back)
-  card.bar:SetHeight(8)
+  card.bar:SetHeight(6)
   card.back = back
   card.near = T.gameText(card, 14, C.quiet)
-  card.near:SetPoint("TOPLEFT", 20, -80)
-  card.near:SetWidth(310)
+  card.near:SetPoint("TOPLEFT", 18, -57)
+  card.near:SetWidth(304)
   card.near:SetWordWrap(false)
-  card.hold = T.gameText(card, 13, C.quiet)
-  card.hold:SetPoint("TOPRIGHT", -20, -81)
   card.buttons = {}
   for i, r in ipairs(ROW) do
     card.buttons[i] = T.gameButton(card, r[1], 70, r[2])
@@ -187,11 +183,11 @@ local function lay(state)
     b:SetShown(on)
     if on then shown[#shown + 1] = b end
   end
-  local x, w = 20, (390 - 8 * (#shown - 1)) / #shown
+  local x, w = 18, (304 - 8 * (#shown - 1)) / #shown
   for _, b in ipairs(shown) do
     b:SetWidth(w)
     b:ClearAllPoints()
-    b:SetPoint("BOTTOMLEFT", x, 14)
+    b:SetPoint("BOTTOMLEFT", x, 13)
     x = x + w + 8
   end
   card.shown, at = shown, math.min(at, #shown)
@@ -219,11 +215,6 @@ end
 
 local mem, was = {}, nil
 local names, namesAt = {}, -99
-local function rested()
-  local a, b = GetXPExhaustion and GetXPExhaustion(), UnitXPMax("player")
-  if type(a) ~= "number" or type(b) ~= "number" or b <= 0 then return "" end
-  return ("Rested %d%%"):format(math.floor(a / b * 100 + 0.5))
-end
 local function show(state, f)
   if not card then build() end
   local now, t = GetTime(), TITLES[state]
@@ -234,19 +225,16 @@ local function show(state, f)
   local s = t[2]
   if s:find("%%s") then
     if left then s = s:format(ns.span(left))
-    elseif state == "warming" then s = "Stay seated. The camp's gifts are on their way."
-    elseif f.benefit then s = "The camp's gifts are with you."
-    else s = "Warm and at rest. What others set up here adds to it." end
+    else s = "" end
   end
   card.note:SetText(s)
-  card.rest:SetText(rested())
   card.bar:SetShown(state == "warming" and left ~= nil)
   card.back:SetShown(state == "warming" and left ~= nil)
-  if state == "warming" and left then card.bar:SetWidth(math.max(1, 390 * math.min(1, math.max(0, 1 - left / 60)))) end
+  if state == "warming" and left then card.bar:SetWidth(math.max(1, 304 * math.min(1, math.max(0, 1 - left / 60)))) end
   if GetTime() - namesAt > 4 then names, namesAt = people(), GetTime() end -- a line that can be read
   card.who = names[1]
-  card.hold:SetText(ns.livePad() and not card.focus and "Hold Y" or "")
-  card.near:SetText(#names > 0 and "Near you: " .. table.concat(names, ", ") or "A fire draws company. Say hello to them.")
+  card.near:SetText(ns.livePad() and not card.focus and "Hold Y to greet" .. (names[1] and " " .. names[1] or "")
+    or #names > 0 and "Near you: " .. table.concat(names, ", ") or "")
   if card.laid ~= (state == "near") then
     card.laid = state == "near"
     lay(state)

@@ -74,7 +74,7 @@ def start(name, db=None, pad=False):
     for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
         g.fire(*e)
     g.tick()
-    for page in ("home", "autopilot", "layout", "screens", "elements", "controller", "fonts", "share", "companions", "what's new", "about"):
+    for page in ("home", "autopilot", "layout", "screens", "elements", "controller", "fonts", "share", "what's new", "about"):
         ns.ToggleMenu(page)
         g.tick()
     for e in ("DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED"):

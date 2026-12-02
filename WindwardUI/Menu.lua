@@ -4,6 +4,7 @@ local ADDON, ns = ...
 local livePad = ns.livePad
 local W, H, SIDE, PADX, TOP = 1040, 700, 224, 30, 92
 local CW = W - SIDE - PADX * 2 -- width of a page
+local SMALLW, SMALLH = 480, 372 -- the first page stands alone
 local MEDIA = "Interface\\AddOns\\WindwardUI\\Media\\"
 local VERSION = C_AddOns.GetAddOnMetadata(ADDON, "Version") or ""
 local GITHUB, CURSE = "https://github.com/jordanallenlewis/WindwardUI", "https://www.curseforge.com/wow/addons/windwardui"
@@ -32,7 +33,6 @@ local function setWindow(v)
   v = math.max(50, math.min(200, v))
   ns.screen().window = v ~= 100 and v or nil
   fitWindow()
-  if win.sizeText then win.sizeText:SetText(v .. "%") end
 end
 
 -- text to copy: addons cannot open a web page or write the clipboard
@@ -79,72 +79,6 @@ local function copy(title, s)
   copyBox.edit:HighlightText()
 end
 
--------------------------------------------------------------------------------
--- The picture of the screen, from the same arithmetic that places the elements
--------------------------------------------------------------------------------
-local SHORT = {
-  xp = "XP", rep = "Rep", ring = "Abilities", chat = "Chat", dm1 = "Meter", dm2 = "Meter", buffs = "Buffs", debuffs = "Debuffs",
-  boss = "Boss", group = "Raid", party = "Party", tip = "Tooltip", errors = "Errors", rolls = "Loot", speech = "Speech", focus = "Focus",
-  tot = "ToT", queue = "Queue", mm = "Map", arrow = "Arrow", compass = "Compass", quest = "Quests",
-}
-local preview
-local function drawPreview()
-  if not preview or not preview:IsVisible() or not ns.preview then return end
-  for _, b in ipairs(preview.boxes) do b:Hide() end
-  local ok, out, obs, s, sw, sh = pcall(ns.preview)
-  if not ok or not out then ns.plog("preview ERR " .. tostring(out)) return end
-  local k = math.min(preview.maxW / sw, preview.maxH / sh)
-  preview:SetSize(sw * k, sh * k)
-  local n, arranged = 0, 0
-  local function box(x, y, w, h, c, label)
-    if not x or w < 4 or h < 4 then return end
-    local l, r = math.max(0, x), math.min(sw, x + w)
-    local lo, hi = math.max(0, y), math.min(sh, y + h)
-    if r - l < 2 or hi - lo < 2 then return end
-    n = n + 1
-    local b = preview.boxes[n]
-    if not b then
-      b = CreateFrame("Frame", nil, preview)
-      b.bg = b:CreateTexture(nil, "ARTWORK"); b.bg:SetAllPoints()
-      b.top = b:CreateTexture(nil, "OVERLAY"); b.top:SetPoint("TOPLEFT"); b.top:SetPoint("TOPRIGHT"); b.top:SetHeight(2)
-      b.fs = text(b, 11, C.text)
-      b.fs:SetPoint("CENTER")
-      preview.boxes[n] = b
-    end
-    b:ClearAllPoints()
-    b:SetPoint("BOTTOMLEFT", l * k, lo * k)
-    b:SetSize((r - l) * k, (hi - lo) * k)
-    b.bg:SetColorTexture(c[1], c[2], c[3], 0.28)
-    b.top:SetColorTexture(c[1], c[2], c[3], 0.95)
-    b.fs:SetText(label or "")
-    b.fs:SetShown((hi - lo) * k > 13 and b.fs:GetStringWidth() < (r - l) * k - 2)
-    b:Show()
-  end
-  for _, o in ipairs(obs) do box(o[1], o[2], o[3], o[4], C.dim) end
-  if s.mm and not out.mm then box(s.mm[1], s.mm[2], s.mm[3], s.mm[4], C.dim, "Map") end
-  if s.quest and not out.quest then box(s.quest[1], s.quest[2], s.quest[3], s.quest[4], C.dim, "Quests") end
-  if s.chatAt then box(s.chatAt[1], s.chatAt[2], s.chatAt[3], s.chatAt[4], C.dim, "Chat") end
-  if s.cluster then box(s.cluster[1], s.cluster[2] + out.clusterDy, s.cluster[3], s.cluster[4], C.mid) end
-  for key, u in pairs(s.units) do box(u[1], u[2] + out.unitDy, u[3], u[4], C.gold, key == "target" and "Target" or "Player") end
-  for key, r in pairs(out) do
-    -- of elements that share a place, the one in use
-    local skip = key == "party" and out.group or not s.dmShown and (key == "dm1" or key == "dm2")
-    if type(r) == "table" and SHORT[key] then
-      arranged = arranged + 1
-      local x, y, w, h = r[1], r[2], r[3], r[4]
-      if key == "ring" and s.ring then x, y, w, h = sw / 2 - s.ring.half, y + s.ring.low, s.ring.half * 2, s.ring.high - s.ring.low end
-      if key == "buffs" and s.auraMiddle then y, h = y + h / 3, h * 2 / 3 end
-      for _, b in ipairs(out.bars or {}) do -- as many rows as there are
-        if b[6] == key then
-          y, h = b[2] - b[5], b[5]
-          skip = skip or h < 1
-        end
-      end
-      if not skip then box(x, y, w, h, C.leaf, SHORT[key]) end
-    end
-  end
-  if shown.status then shown.status(arranged) end
-end
 local redrawPending
 local function arrange(why)
   if redrawPending then return end
@@ -152,7 +86,6 @@ local function arrange(why)
   C_Timer.After(0.15, function()
     redrawPending = nil
     if ns.applyLayout then pcall(ns.applyLayout, why) end
-    drawPreview()
   end)
 end
 
@@ -270,11 +203,11 @@ local function label(page, s)
   page.y = page.y + 26
 end
 
-local function newPage(name, icon, sub)
+local function newPage(name, icon, sub, under)
   local p = CreateFrame("Frame", nil, win)
   p:SetPoint("TOPLEFT", SIDE + PADX, -TOP)
   p:SetSize(CW, H - TOP - 20)
-  p.rows, p.name, p.icon, p.sub, p.y = {}, name, icon, sub, 0
+  p.rows, p.name, p.icon, p.sub, p.under, p.y = {}, name, icon, sub, under, 0
   p:Hide()
   pages[#pages + 1] = p
   byName[name:lower()] = #pages
@@ -285,72 +218,52 @@ end
 -- Pages
 -------------------------------------------------------------------------------
 local function pageHome()
-  local p = newPage("Home", "home", "Change screens, not settings.")
-  -- banner
-  local b = card(p, CW, 128)
-  b:SetPoint("TOPLEFT")
-  if b.bg.SetGradient and CreateColor then
-    b.bg:SetGradient("HORIZONTAL", CreateColor(0.02, 0.11, 0.09, 0.20), CreateColor(0.10, 0.50, 0.34, 0.42))
-  end
-  local wind = art(b, "wind", "ARTWORK", 0)
-  wind:SetSize(470, 118); wind:SetPoint("RIGHT", -8, 0); tint(wind, C.ink, 0.45)
-  local leaf = art(b, "leaf", "ARTWORK", 2)
-  leaf:SetSize(118, 118); leaf:SetPoint("LEFT", 12, 0)
-  local t = text(b, 34, C.text, "Windward|cff8ff5bdUI|r", "head")
-  t:SetPoint("TOPLEFT", leaf, "TOPRIGHT", 12, -26)
-  local st = text(b, 14, C.text)
-  st:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -8)
-  -- status
-  local cards = {}
-  for i, c in ipairs({ { "screens", "Screen" }, { "controller", "Device" }, { "layout", "Layout" } }) do
-    local f = card(p, (CW - 24) / 3, 70)
-    f:SetPoint("TOPLEFT", (i - 1) * ((CW - 24) / 3 + 12), -140)
-    local ic = art(f, c[1])
-    ic:SetSize(28, 28); ic:SetPoint("LEFT", 18, 0); tint(ic, C.leaf)
-    text(f, 12, C.dim, c[2]):SetPoint("TOPLEFT", 60, -15)
-    f.value = text(f, 16, C.text, "", true)
-    f.value:SetPoint("TOPLEFT", 60, -33)
-    cards[i] = f
-  end
-  -- picture
-  preview = CreateFrame("Frame", nil, p)
-  preview.maxW, preview.maxH, preview.boxes = CW - 212, p:GetHeight() - 226, {}
-  preview:SetPoint("TOPLEFT", 0, -222)
-  preview:SetSize(preview.maxH * 1.6, preview.maxH)
-  local pbg = preview:CreateTexture(nil, "BACKGROUND")
-  pbg:SetAllPoints(); pbg:SetColorTexture(unpack(C.side))
-  local frame = CreateFrame("Frame", nil, preview)
-  frame:SetPoint("TOPLEFT", -3, 3); frame:SetPoint("BOTTOMRIGHT", 3, -3)
-  shape(frame, "line", C.line, "BORDER")
-  local function key(c, s, n)
-    local k = art(p, "knob")
-    k:SetSize(12, 12); k:SetPoint("TOPRIGHT", -178, -226 - n * 24); tint(k, c)
-    text(p, 13, C.dim, s):SetPoint("LEFT", k, "RIGHT", 8, 0)
-  end
-  key(C.leaf, "Arranged", 0); key(C.mid, "Cooldown bars", 1); key(C.gold, "Player and target", 2); key(C.dim, "Left alone", 3)
-  local a = button(p, "Arrange now", 190, "reload", function() arrange("menu") end, true)
-  a:SetPoint("TOPRIGHT", 0, -334)
-  local s = button(p, "Screens", 190, "screens", function() ns.ToggleMenu("screens") end)
-  s:SetPoint("TOPRIGHT", 0, -380)
-  local n = button(p, "What's new", 190, "news", function() ns.ToggleMenu("what's new") end)
-  n:SetPoint("TOPRIGHT", 0, -426)
-  local r = button(p, "Bug report", 190, "bug", function() shown.report() end)
-  r:SetPoint("TOPRIGHT", 0, -472)
-  for _, x in ipairs({ a, s, n, r }) do p.rows[#p.rows + 1] = x end
-  shown.status = function(count)
+  local p = newPage("Home", "home", "")
+  p:ClearAllPoints()
+  p:SetAllPoints(win)
+  p.small = true
+  local leaf = art(p, "leaf")
+  leaf:SetSize(104, 104); leaf:SetPoint("TOP", 0, -34)
+  local st = text(p, 24, C.text, "", "head")
+  st:SetPoint("TOP", leaf, "BOTTOM", 0, -10)
+  local line = text(p, 14, C.dim)
+  line:SetPoint("TOP", st, "BOTTOM", 0, -10)
+  for _, fs in ipairs({ st, line }) do fs:SetJustifyH("CENTER"); fs:SetWidth(SMALLW - 48) end
+  local go
+  local function draw()
     local pw, ph = GetPhysicalScreenSize()
-    cards[1].value:SetText(("%d x %d  |cff9fc4b4%s|r"):format(pw, ph, ns.shape(ns.screenKey())))
-    cards[2].value:SetText(livePad() and "Controller" or "Keyboard, mouse")
-    cards[3].value:SetText(ns.on("layout") and count .. " arranged" or "Off")
-    st:SetText(ns.on("layout") and (ns.keptLayout and "Your layout is kept from before the update. Arrange now uses the new one." or "Your interface fits this screen.") or "Arranging is off. Turn it on under Layout.")
+    local on = ns.starterOn()
+    st:SetText(not ns.on("layout") and "Arranging is off" or ns.keptLayout and "Your old layout is kept" or on and "All set. Just play." or "Arranged for this screen")
+    if on and ns.starterWaiting() then st:SetText("One reload to go") end
+    line:SetText(not on and "One press sets up the rest. You can take it back." or ("%d x %d, %s"):format(pw, ph, livePad() and "controller" or "keyboard and mouse"))
+    go.label:SetText(not on and "Set everything up" or ns.starterWaiting() and "Reload now" or "Arrange now")
   end
-  p.onShow = function() shown.status(0); C_Timer.After(0, drawPreview) end
+  go = button(p, "", SMALLW - 120, nil, function()
+    if ns.starterOn() and not ns.starterWaiting() then
+      if not ns.on("layout") then ns.set("layout", true) end
+      arrange("menu")
+      C_Timer.After(0.4, draw)
+      return
+    end
+    C_UI.Reload() -- first: what follows uses up the press that allows it
+    if not ns.starterOn() and ns.starterApply() then markDirty() end
+    draw()
+  end, true)
+  go:SetHeight(46)
+  go:SetPoint("BOTTOM", 0, 78)
+  local w = (SMALLW - 132) / 2
+  local all = button(p, "All options", w, nil, function() ns.ToggleMenu("layout") end)
+  all:SetPoint("BOTTOMLEFT", 60, 28)
+  local new = button(p, "What's new", w, nil, function() ns.ToggleMenu("what's new") end)
+  new:SetPoint("BOTTOMRIGHT", -60, 28)
+  p.rows[1], p.rows[2], p.rows[3] = go, all, new
+  p.home = true
+  p.onShow = draw
 end
 
 local function pageLayout()
-  local p = newPage("Layout", "layout", "Every element gets a free place on the screen you are playing on.")
+  local p = newPage("Layout", "layout", "Everything finds its own place.")
   opt(p, "layout", "Arrange the interface", "Positions come from this screen's size and shape.", true, 54)
-  opt(p, "room", "Make room for windows", "What an open window would cover steps out of sight until it closes.", true, 54)
   label(p, "On this screen")
   local pending
   slider(p, "Interface size", "How large everything is.", 40, 120, 1, "%",
@@ -374,7 +287,7 @@ local function pageLayout()
       setWindow(v)
     end)
   end, 56)
-  label(p, "Extras, off until you turn them on")
+  label(p, "Everything else")
   local w = (CW - 12) / 2
   for i, e in ipairs({ { "xptop", "XP bar on the top edge", "Better Forever XP's, or EllesmereUI's." },
     { "comfort", "Sizes for your eyes", "With Autopilot: letters large enough for how far away this screen is." },
@@ -382,7 +295,8 @@ local function pageLayout()
     { "camp", "Campfires", "A warm light while a fire works, a countdown, a larger chat and the people around it." },
     { "bezel", "Plain minimap", "Its frame and buttons only while the mouse is on it. With OpenMap Minimap." },
     { "rest", "Rest in inns and cities", "Buffs and what is for a fight fade away while nothing is going on." },
-    { "wide", "Very wide screens: near the middle", "Nothing in the far corners of a 32:9 screen." } }) do
+    { "wide", "Very wide screens: near the middle", "Nothing in the far corners of a 32:9 screen." },
+    { "room", "Make room for windows", "What an open window would cover steps out of sight until it closes." } }) do
     local r = opt(p, e[1], e[2], nil, true, 42, i % 2 == 1 and 0 or w + 12, w)
     r.half = i % 2 == 1 and 1 or 2
     local function tip(on)
@@ -402,10 +316,16 @@ local function pageLayout()
       end
     end
   end
+  for i, e in ipairs({ { "Single elements", "elements" }, { "Share this layout", "share" } }) do
+    local b = button(p, e[1], w, e[2], function() ns.ToggleMenu(e[2]) end)
+    b:SetPoint("TOPLEFT", i == 1 and 0 or w + 12, -p.y - 6)
+    b.half = i
+    p.rows[#p.rows + 1] = b
+  end
 end
 
 local function pageScreens()
-  local p = newPage("Screens", "screens", "Each resolution is remembered: your monitor, a TV, every device you stream to.")
+  local p = newPage("Screens", "screens", "Each one is remembered.")
   -- what this screen is, and what that means for the letters on it
   local kind = row(p, 62, "This screen", "")
   local change = button(kind, "Change", 104, nil, function() kind:Act() end)
@@ -512,7 +432,7 @@ local ELEMENTS = {
   { "arrow", "Shortest Path arrow" }, { "compass", "Shortest Path compass" }, { "durability", "Durability" }, { "ring", "Ability ring" }, { "rolls", "Loot rolls" },
 }
 local function pageElements()
-  local p = newPage("Elements", "elements", "Switch one off to place it yourself. The rest is arranged around it.")
+  local p = newPage("Elements", "elements", "Switch one off to place it yourself.", "layout")
   local list, w = {}, (CW - 12) / 2
   for _, e in ipairs(ELEMENTS) do if ns.hasElement and ns.hasElement(e[1]) then list[#list + 1] = e end end
   for i, e in ipairs(list) do
@@ -526,7 +446,7 @@ local function pageElements()
 end
 
 local function pagePad()
-  local p = newPage("Controller", "controller", "Extras for playing with a controller. Off until you turn them on.")
+  local p = newPage("Controller", "controller", "Extras, off until you turn them on.")
   local RH = 54
   opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.", nil, RH)
   opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.", nil, RH)
@@ -631,7 +551,7 @@ end
 local COLORS = { false, { 1, 1, 1 }, { 1, 0.82, 0 }, { 1, 0.788, 0.29 }, { 0.486, 0.949, 0.604 }, { 0.35, 0.8, 1 }, { 0.75, 0.6, 1 }, { 1, 0.45, 0.6 },
   { 1, 0.35, 0.3 }, { 0.65, 0.65, 0.65 }, { 0.1, 0.1, 0.1 } }
 local function pageFonts()
-  local p = newPage("Fonts", "fonts", "The game's own text, group by group. An extra, off until you turn it on.")
+  local p = newPage("Fonts", "fonts", "The game's own text, group by group.")
   local group = "interface"
   local function apply(needsReload)
     if ns.on("fonts") then ns.applyFonts() end
@@ -758,7 +678,7 @@ end
 -- everything at once, for a first character
 local LOOK = "https://www.luxthos.com/wow/forever/interface"
 local function pageStarter()
-  local p = newPage("Autopilot", "starter", "Turn your brain off. WindwardUI handles the interface, whatever you play on.")
+  local p = newPage("Autopilot", "starter", "Turn your brain off.")
   local a = card(p, CW, 112)
   a:SetPoint("TOPLEFT")
   local leaf = art(a, "leaf")
@@ -864,7 +784,7 @@ local function pageStarter()
 end
 
 local function pageShare()
-  local p = newPage("Share", "share", "Your layout as a code. It fits itself to the screen it is used on.")
+  local p = newPage("Share", "share", "Your layout as a code.", "layout")
   local a = card(p, CW, 144)
   a:SetPoint("TOPLEFT")
   text(a, 18, C.text, "Your code", "head"):SetPoint("TOPLEFT", 20, -18)
@@ -946,45 +866,8 @@ local function pageShare()
   end
 end
 
--- addons WindwardUI knows by name: their state, and on or off from here
-local COMPANIONS = {
-  { "EllesmereUI", "EllesmereUI", "Unit frames, bars, chat and meters.", "ellesmereui" },
-  { "OpenMap", "OpenMap", "The world map." },
-  { "OpenMapMinimap", "OpenMap Minimap", "The minimap." },
-  { "ShortestPathForever", "Shortest Path Forever", "Routes to the focused quest." },
-  { "Spoken", "Spoken", "Quest text read aloud." },
-  { "Questie", "Questie", "Quests on the map." },
-  { "DialogueUI", "Dialogue UI", "Quest text as a page." },
-}
-local function pageCompanions()
-  local p = newPage("Companions", "companions", "Arranged when you have them, never needed. Each is updated from its own page.")
-  local me = UnitGUID("player")
-  for _, c in ipairs(COMPANIONS) do
-    local id = c[1]
-    if C_AddOns.DoesAddOnExist(id) then
-      local v = C_AddOns.GetAddOnMetadata(id, "Version")
-      local r = toggle(p, c[2], c[3], function() return C_AddOns.GetAddOnEnableState(id, me) > 0 end, function(on)
-        if on then C_AddOns.EnableAddOn(id, me) else C_AddOns.DisableAddOn(id, me) end
-        C_AddOns.SaveAddOns()
-        markDirty()
-      end)
-      if v then
-        local vt = text(r, 13, C.dim, v)
-        vt:SetPoint("LEFT", r.title, "RIGHT", 10, 0)
-      end
-    else
-      local r = row(p, ROW, c[2], c[3])
-      r.title:SetTextColor(unpack(C.dim))
-      r.note:SetPoint("RIGHT", r, "RIGHT", -140, 0)
-      local s = text(r, 13, C.gold, "Not installed")
-      s:SetPoint("RIGHT", -18, 0)
-      p.y = p.y + ROW + 10
-    end
-  end
-end
-
 local function pageNews()
-  local p = newPage("What's new", "news", "You have version " .. VERSION .. ".")
+  local p = newPage("What's new", "news", "You have version " .. VERSION .. ".", "about")
   local y = 0
   for n, v in ipairs(ns.CHANGES or {}) do
     local f = card(p, CW, 60)
@@ -1024,14 +907,16 @@ local function pageAbout()
   s:SetWidth(CW - 230)
   s:SetSpacing(4)
   p.y = 208
-  local third = (CW - 24) / 3
+  local third = (CW - 36) / 4
   local b1 = button(p, "Source code", third, "link", function() copy("Source code", GITHUB) end)
   b1:SetPoint("TOPLEFT", 0, -p.y)
-  local b2 = button(p, "CurseForge page", third, "link", function() copy("CurseForge page", CURSE) end)
+  local b2 = button(p, "CurseForge", third, "link", function() copy("CurseForge page", CURSE) end)
   b2:SetPoint("LEFT", b1, "RIGHT", 12, 0)
   local b3 = button(p, "Bug report", third, "bug", function() shown.report() end)
   b3:SetPoint("LEFT", b2, "RIGHT", 12, 0)
-  for _, b in ipairs({ b1, b2, b3 }) do p.rows[#p.rows + 1] = b end
+  local b4 = button(p, "What's new", third, "news", function() ns.ToggleMenu("what's new") end)
+  b4:SetPoint("LEFT", b3, "RIGHT", 12, 0)
+  for _, b in ipairs({ b1, b2, b3, b4 }) do p.rows[#p.rows + 1] = b end
   p.y = p.y + 56
   label(p, "Commands")
   for _, c in ipairs({ { "/windward", "This window" }, { "/windward refresh", "Arrange again now" }, { "/windward help", "All commands in chat" } }) do
@@ -1093,15 +978,24 @@ local function mark(i)
 end
 local function show(n)
   current = (n - 1) % #pages + 1
-  for i, p in ipairs(pages) do
-    p:SetShown(i == current)
-    local t = win.tabs[i]
-    t.bg:SetShown(i == current)
-    t.bar:SetShown(i == current)
-    tint(t.icon, i == current and C.leaf or C.dim)
-    t.fs:SetTextColor(unpack(i == current and C.text or C.dim))
-  end
   local p = pages[current]
+  for i, q in ipairs(pages) do
+    q:SetShown(i == current)
+    local t, on = win.tabs[i], i == current or p.under == q.name:lower()
+    t.bg:SetShown(on)
+    tint(t.icon, on and C.leaf or C.dim)
+    t.fs:SetTextColor(unpack(on and C.text or C.dim))
+  end
+  local w, h = p.small and SMALLW or W, p.small and SMALLH or H
+  win:SetSize(w, h)
+  win.side:SetShown(not p.small)
+  win.title:SetShown(not p.small)
+  win.sub:SetShown(not p.small)
+  win.search:SetShown(not p.small and not livePad())
+  win.close:SetPoint("TOPRIGHT", p.small and -12 or -30, p.small and -12 or -14)
+  win.bar:ClearAllPoints()
+  win.bar:SetPoint("BOTTOM", p.small and 0 or SIDE / 2, p.small and -66 or 16)
+  win.bar:SetWidth(p.small and SMALLW or CW)
   win.title:SetText(p.name)
   win.sub:SetText(p.sub)
   win.results:Hide()
@@ -1117,8 +1011,10 @@ local function pad(_, b)
   local n, cols = #p.rows, p.columns or 1
   local r = p.rows[focusAt]
   if b == "PAD2" or b == "PADFORWARD" then win:Hide()
-  elseif b == "PADLSHOULDER" then show(current - 1)
-  elseif b == "PADRSHOULDER" then show(current + 1)
+  elseif b == "PADLSHOULDER" or b == "PADRSHOULDER" then
+    local d, i = b == "PADLSHOULDER" and -1 or 1, current
+    repeat i = (i - 1 + d) % #pages + 1 until not pages[i].under
+    show(i)
   elseif b == "PAD3" and dirty then C_UI.Reload()
   elseif not r then return
   elseif r.half and (b == "PADDUP" or b == "PADDDOWN" or b == "PADDLEFT" or b == "PADDRIGHT") then
@@ -1128,6 +1024,8 @@ local function pad(_, b)
     elseif b == "PADDDOWN" then mark(math.min(n, focusAt + 2))
     elseif b == "PADDLEFT" then if r.half == 2 then mark(focusAt - 1) end
     elseif r.half == 1 and focusAt < n then mark(focusAt + 1) end
+  elseif p.home and (b == "PADDUP" or b == "PADDDOWN" or b == "PADDLEFT" or b == "PADDRIGHT") then
+    mark(b == "PADDUP" and 1 or b == "PADDDOWN" and math.max(2, focusAt) or b == "PADDLEFT" and math.min(2, focusAt) or focusAt == 1 and 1 or 3)
   elseif b == "PADDUP" then if focusAt - cols >= 1 then mark(focusAt - cols) end
   elseif b == "PADDDOWN" then if focusAt + cols <= n then mark(focusAt + cols) end
   elseif cols > 1 and b == "PADDLEFT" then mark(math.max(1, focusAt - 1))
@@ -1226,8 +1124,7 @@ local function build()
   T.solidify(win, glass(win, true))
   local side = CreateFrame("Frame", nil, win)
   side:SetPoint("TOPLEFT", 8, -8); side:SetPoint("BOTTOMLEFT", 8, 8); side:SetWidth(SIDE - 8)
-  shape(side, "round", C.side)
-  shape(side, "line", C.line, "BORDER")
+  win.side = side
   local over = CreateFrame("Frame", nil, win)
   over:SetAllPoints(); over:SetFrameLevel(win:GetFrameLevel() + 5)
   pages, byName = {}, {}
@@ -1237,10 +1134,8 @@ local function build()
   logo:SetSize(58, 58); logo:SetPoint("TOPLEFT", 14, -16)
   local nm = text(side, 20, C.text, "Windward|cff8ff5bdUI|r", "head")
   nm:SetPoint("TOPLEFT", logo, "TOPRIGHT", 6, -8)
-  local badge = art(side, "pill")
-  badge:SetSize(58, 20); badge:SetPoint("TOPLEFT", nm, "BOTTOMLEFT", 0, -6); tint(badge, C.hover)
-  local ver = text(side, 11, C.leaf, "v" .. VERSION, true)
-  ver:SetPoint("CENTER", badge)
+  local ver = text(side, 12, C.dim, VERSION)
+  ver:SetPoint("TOPLEFT", nm, "BOTTOMLEFT", 0, -4)
 
   win.title = text(win, 30, C.text, "", "head")
   win.title:SetPoint("TOPLEFT", SIDE + PADX, -20)
@@ -1248,6 +1143,7 @@ local function build()
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -6)
   local x = CreateFrame("Button", nil, win)
   x:SetSize(36, 36); x:SetPoint("TOPRIGHT", -30, -14)
+  win.close = x
   local xb = shape(x, "round", C.side)
   local xi = art(x, "close")
   xi:SetSize(16, 16); xi:SetPoint("CENTER"); tint(xi, C.dim)
@@ -1255,23 +1151,7 @@ local function build()
   x:SetScript("OnLeave", function() tint(xb, C.side); tint(xi, C.dim) end)
   x:SetScript("OnClick", function() win:Hide() end)
 
-  -- window size, with the mouse (controller: Layout page); the wheel with Ctrl held does the same
-  local sizer = CreateFrame("Frame", nil, win)
-  win.sizer = sizer
-  sizer:SetSize(118, 36); sizer:SetPoint("TOPRIGHT", -300, -14)
-  shape(sizer, "round", C.side)
-  shape(sizer, "line", C.line, "BORDER")
-  win.sizeText = text(sizer, 13, C.dim, "100%", true)
-  win.sizeText:SetPoint("CENTER")
-  for _, d in ipairs({ -10, 10 }) do
-    local b = CreateFrame("Button", nil, sizer)
-    b:SetSize(34, 36); b:SetPoint(d < 0 and "LEFT" or "RIGHT")
-    local fs = text(b, 20, C.dim, d < 0 and "-" or "+", true)
-    fs:SetPoint("CENTER", 0, 1)
-    b:SetScript("OnEnter", function() fs:SetTextColor(unpack(C.leaf)) end)
-    b:SetScript("OnLeave", function() fs:SetTextColor(unpack(C.dim)) end)
-    b:SetScript("OnClick", function() setWindow(math.floor(windowSize() / 10 + 0.5) * 10 + d) end)
-  end
+  -- the size of the window: Layout page, or the wheel with Ctrl held
   win:EnableMouseWheel(true)
   win:SetScript("OnMouseWheel", function(_, d) if IsControlKeyDown() then setWindow(windowSize() + d * 5) end end)
 
@@ -1292,22 +1172,23 @@ local function build()
   later:SetPoint("RIGHT", -157, 0)
   bar:Hide()
 
-  pageHome(); pageStarter(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageCompanions(); pageNews(); pageAbout()
+  pageHome(); pageStarter(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageNews(); pageAbout()
   win.tabs = {}
+  local at = 0
   for i, p in ipairs(pages) do
     local t = CreateFrame("Button", nil, side)
-    t:SetSize(SIDE - 24, 42)
-    t:SetPoint("TOPLEFT", 12, -TOP - 8 - (i - 1) * 45)
+    t:SetSize(SIDE - 24, 44)
+    t:SetPoint("TOPLEFT", 12, -TOP - 8 - at * 50)
+    t:SetShown(not p.under)
+    if not p.under then at = at + 1 end
     local hl = shape(t, "round", C.hover, "HIGHLIGHT")
     hl:SetAlpha(0.6)
     t.bg = shape(t, "round", C.hover)
-    t.bar = t:CreateTexture(nil, "ARTWORK")
-    t.bar:SetSize(3, 20); t.bar:SetPoint("LEFT", 0, 0); t.bar:SetColorTexture(unpack(C.leaf))
     t.icon = art(t, p.icon)
     t.icon:SetSize(19, 19); t.icon:SetPoint("LEFT", 16, 0)
     t.fs = text(t, 15, C.dim, p.name, true)
     t.fs:SetPoint("LEFT", 47, 0)
-    if p.name == "What's new" and WindwardUIDB.seenVersion ~= VERSION then
+    if p.name == "About" and WindwardUIDB.seenVersion ~= VERSION then
       local d = art(t, "knob", "OVERLAY")
       d:SetSize(8, 8); d:SetPoint("RIGHT", -14, 0); tint(d, C.gold)
       win.newDot = d
@@ -1327,12 +1208,9 @@ local function build()
   win:SetScript("OnShow", function(self)
     local p = livePad()
     fitWindow()
-    self.sizer:SetShown(not p)
-    self.sizeText:SetText(windowSize() .. "%")
     self:EnableGamePadButton(p)
     if p and not InCombatLockdown() then pcall(self.SetPropagateKeyboardInput, self, false) end
     self.bar:SetShown(dirty and true or false)
-    self.search:SetShown(not p)
     show(current or 1)
     fade:Play()
     if not self.settled then

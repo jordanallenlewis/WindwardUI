@@ -8,7 +8,7 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 -- gold: where the controller is, and what wants attention
 local C = {
   bg = { 0.022, 0.115, 0.092, 0.60 }, side = { 0.010, 0.070, 0.055, 0.22 }, card = { 0.010, 0.075, 0.060, 0.24 }, hover = { 0.42, 0.86, 0.66, 0.16 },
-  line = { 0.80, 1, 0.91, 0.26 }, leaf = { 0.560, 0.960, 0.740, 1 }, deep = { 0.060, 0.430, 0.285, 0.82 }, lift = { 0.075, 0.480, 0.320, 0.95 },
+  line = { 0.80, 1, 0.91, 0.10 }, leaf = { 0.560, 0.960, 0.740, 1 }, deep = { 0.060, 0.430, 0.285, 0.82 }, lift = { 0.075, 0.480, 0.320, 0.95 },
   mid = { 0.160, 0.740, 0.490, 1 }, gold = { 1, 0.800, 0.400, 1 }, text = { 0.965, 1, 0.985, 1 }, dim = { 0.870, 0.955, 0.920, 1 }, off = { 0.300, 0.420, 0.380, 0.9 }, ink = { 1, 1, 1, 1 },
   solid = { 0.030, 0.130, 0.105, 0.95 }, scrim = { 0.010, 0.060, 0.050, 0.86 }, warm = { 1, 0.62, 0.22, 1 },
   -- in the game's own colors, for what appears in the world: a dark ground, a bronze edge, yellow and white letters
@@ -71,7 +71,8 @@ local function button(parent, label, w, icon, onClick, strong)
   b:SetSize(w, 38)
   local rest = strong and C.deep or C.card
   local bg = shape(b, "round", rest)
-  b.line = shape(b, "line", strong and C.leaf or C.line, "BORDER")
+  local edge = { C.line[1], C.line[2], C.line[3], 0.26 } -- something to press has an edge
+  b.line = shape(b, "line", strong and C.leaf or edge, "BORDER")
   local fs = text(b, 14, strong and C.ink or C.text, label, true)
   b.label = fs
   if icon then
@@ -90,7 +91,7 @@ local function button(parent, label, w, icon, onClick, strong)
   b:SetScript("OnClick", onClick)
   function b:Act() onClick(self) end
   function b:Step() end
-  function b:Mark(on) tint(self.line, on and C.gold or strong and C.leaf or C.line) end
+  function b:Mark(on) tint(self.line, on and C.gold or strong and C.leaf or edge) end
   return b
 end
 
