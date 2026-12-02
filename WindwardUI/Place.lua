@@ -308,9 +308,12 @@ ns.seen = function(f)
 end
 local function obstacles(mine)
   local list, W, H = {}, UIParent:GetWidth(), UIParent:GetHeight()
+  -- the chat's own frames (EllesmereUI's panel, tabs and line are nameless frames of their own) move with it: never in its way
+  local chatOwn = {}
+  for _, c in ipairs(ns.ask("chatFrames") or {}) do chatOwn[c] = true end
   for _, f in ipairs({ UIParent:GetChildren() }) do
     pcall(function()
-      if f:IsForbidden() or mine[f] or base[f] or not f:IsVisible() or ns.stage.own(f) < 0.1 or not STRATA[f:GetFrameStrata()] then return end
+      if f:IsForbidden() or mine[f] or base[f] or chatOwn[f] or not f:IsVisible() or ns.stage.own(f) < 0.1 or not STRATA[f:GetFrameStrata()] then return end
       local n = f:GetName() or ""
       if match(n, IGNORE) or (UIPanelWindows and UIPanelWindows[n]) then return end
       local l, b, w, h = rect(f)

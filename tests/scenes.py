@@ -675,6 +675,13 @@ def chatfit():
             cfg = G.chatCfg
             check(cfg.chatFontSize >= 14, f"{name}: chat letters shrank to {cfg.chatFontSize}")
             check(cfg.chatPosition.point == "BOTTOMLEFT", f"{name}: chat not placed by the layout")
+            # it stays: its own panel and tabs are never in its way (the chat walked up the screen, away from them)
+            for _ in range(3):
+                g.fire("DISPLAY_SIZE_CHANGED")
+                G.run(8)
+            now = G.rect(g.ChatFrame1)
+            check(now and abs(now[1] - c[1]) <= 2 and abs(now[0] - c[0]) <= 2, f"{name}: the chat moved {c} -> {now}")
+            check(now and now[1] < H * 0.25, f"{name}: the chat is not at the bottom {now}")
             G.clean("")
 
 

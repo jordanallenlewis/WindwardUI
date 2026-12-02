@@ -287,11 +287,13 @@ function ns.placeEuiChat(r)
   end, "chat")
 end
 ns.answer("chatOwn", ns.chatOwn)
+ns.answer("chatFrames", function() return chatFrames() end)
 ns.answer("placeEuiChat", ns.placeEuiChat)
 -- the chat, and every frame drawn where it is (its panel, tabs, input box and sidebar hang from the screen, not from it)
 local function CHATTY(n) return n:find("^ChatFrame") or n:find("^GeneralDock") or n:find("Chat") or n:find("^QuickJoin") end
 function chatFrames()
   local f = _G.ChatFrame1
+  if not f then return {} end
   local list = { f, _G.GeneralDockManager, _G.ChatFrame1EditBox }
   local l, b, w, h = f:GetRect()
   if not l then return list end
@@ -307,7 +309,11 @@ function chatFrames()
       local cl, cb, cw, ch = c:GetRect()
       if not cl then return end
       local s = c:GetEffectiveScale()
-      if cl * s >= L and cb * s >= B and (cl + cw) * s <= R and (cb + ch) * s <= T then list[#list + 1] = c end
+      -- around it (its panel reaches a little past it, its tabs sit on it): the middle near the chat, no larger than a bit more
+      local cx, cy, slack = (cl + cw / 2) * s, (cb + ch / 2) * s, (T - B) * 0.25
+      if cx >= L - slack and cx <= R + slack and cy >= B - slack and cy <= T + slack and cw * s <= (R - L) * 1.3 and ch * s <= (T - B) * 1.6 then
+        list[#list + 1] = c
+      end
     end)
   end
   return list

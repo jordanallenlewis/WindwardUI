@@ -610,7 +610,15 @@ function ellesmereChat()
   EllesmereUI.SetChatWindowSize = function() end
   local panel = object("Frame", nil, UIParent)
   panel._strata = "BACKGROUND"
+  local bg = M.CreateTexture(panel)
+  bg._w, bg._h = 10, 10
+  bg._points = { { "TOPLEFT", panel, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0 } }
   ECHAT_PANEL = panel
+  -- its tabs: a nameless bar of their own above the chat
+  local tabs = object("Frame", nil, UIParent)
+  local tb = M.CreateTexture(tabs)
+  tb._points = { { "TOPLEFT", tabs, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", tabs, "BOTTOMRIGHT", 0, 0 } }
+  ECHAT_TABS = tabs
   function _ECHAT_RefreshAll()
     local p, s = chat.chatPosition, chat.chatSize or { w = 430, h = 180 }
     show(ChatFrame1)
@@ -619,6 +627,8 @@ function ellesmereChat()
     local r = screenRect(ChatFrame1)
     panel._points = { { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", r[1] - 6, r[2] - 6 } }
     panel._w, panel._h = r[3] - r[1] + 12, r[4] - r[2] + 12
+    tabs._points = { { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", r[1], r[4] + 4 } }
+    tabs._w, tabs._h = r[3] - r[1], 24
   end
   _ECHAT_RefreshAll()
   LOADED = LOADED or {}
