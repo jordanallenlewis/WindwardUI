@@ -278,6 +278,26 @@ local function euiSize(c, k)
   end
   if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
 end
+-- the chat, and every frame drawn where it is (its panel, tabs, input box and sidebar hang from the screen, not from it)
+local function chatFrames()
+  local f = _G.ChatFrame1
+  local list = { f, _G.GeneralDockManager, _G.ChatFrame1EditBox }
+  local l, b, w, h = f:GetRect()
+  if not l then return list end
+  local q = f:GetEffectiveScale()
+  local p = ns.chatPad() or { 0, 0, 0, 0 }
+  local L, B, R, T = l * q - p[1] - 4, b * q - p[2] - 4, (l + w) * q + p[3] + 4, (b + h) * q + p[4] + 4
+  for _, c in ipairs({ UIParent:GetChildren() }) do
+    pcall(function()
+      if c:IsForbidden() or not c:IsVisible() or c:GetFrameStrata() == "TOOLTIP" then return end
+      local cl, cb, cw, ch = c:GetRect()
+      if not cl then return end
+      local s = c:GetEffectiveScale()
+      if cl * s >= L and cb * s >= B and (cl + cw) * s <= R and (cb + ch) * s <= T then list[#list + 1] = c end
+    end)
+  end
+  return list
+end
 local function grow(on)
   if InCombatLockdown() then return end
   local f = _G.ChatFrame1
@@ -294,7 +314,9 @@ local function grow(on)
     big = nil
   end
   local c = euiChat()
-  if keptSize or c then euiSize(c, big) end
+  -- with a quick fade: the chat and what is drawn around it (EllesmereUI's panel, tabs and box are frames of their own)
+  local function apply() if keptSize or c then euiSize(c, big) end end
+  ns.glide(chatFrames(), apply, "chat")
   ns.plog(big and ("chat large %.2f %.2f %.2f"):format(big[1], big[2], big[3]) or "chat as it was")
   ns.emit("chatSize")
   C_Timer.After(1.5, function() if halo then place() end end)

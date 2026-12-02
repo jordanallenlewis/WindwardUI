@@ -148,6 +148,37 @@ function stage.hidden(f)
 end
 stage.turn = turn
 
+-- A move or a change of size, never a jump: what moves fades out very fast, is moved while out of sight, and fades back
+-- in. A second move before the first is done takes its place. Instant where fading cannot be seen or cannot be done:
+-- not shown, out of sight already, in a fight, or with no timer (the tests).
+stage.OUT, stage.IN = 0.09, 0.14
+local gliding = {}
+function stage.glide(frames, apply, key)
+  if type(frames) ~= "table" then return apply() end
+  if frames.GetObjectType then frames = { frames } end
+  key = key or frames[1]
+  local seen = {}
+  for _, f in ipairs(frames) do
+    -- all-or-nothing frames would blink: they move as they are
+    if f and f.IsVisible and f:IsVisible() and not snap(f) and stage.own(f) > 0.05 and not stage.hidden(f) then seen[#seen + 1] = f end
+  end
+  if #seen == 0 or (InCombatLockdown and InCombatLockdown()) or not (C_Timer and C_Timer.After) then
+    gliding[key] = nil
+    return apply()
+  end
+  local g = gliding[key]
+  if g then g.apply = apply return end -- already on its way out: it moves to the newest place
+  g = { apply = apply, frames = seen }
+  gliding[key] = g
+  for _, f in ipairs(seen) do stage.vote(f, "glide", 0, stage.OUT) end
+  C_Timer.After(stage.OUT + 0.01, function()
+    gliding[key] = nil
+    pcall(g.apply)
+    for _, f in ipairs(g.frames) do stage.vote(f, "glide", nil, stage.IN) end
+  end)
+end
+ns.glide = stage.glide
+
 if not CreateFrame then return end
 driver = CreateFrame("Frame")
 driver:Hide()

@@ -1,7 +1,7 @@
 -- In an inn or a city, while nothing is going on: buffs and what is for a fight fade away, and the world is there to look
 -- at. Anything that needs them brings them back at once (Sense.lua); so does the mouse where they are.
 local _, ns = ...
-local GONE, BACK = 1.2, 0.2
+local GONE, BACK = 0.5, 0.15
 local secret = issecretvalue or function() return false end
 
 local groups, groupsAt = {}, -99

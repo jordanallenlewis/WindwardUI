@@ -91,6 +91,7 @@ local function along(f, b, y)
 end
 local function pin(f, ...)
   if lost[f] then return end
+  local was = placed[f]
   placed[f] = { ... }
   if not hooked[f] then
     hooked[f] = true
@@ -115,7 +116,13 @@ local function pin(f, ...)
       replace(self)
     end)
   end
-  replace(f)
+  local p = placed[f]
+  -- somewhere else than before, on the screen: there with a quick fade, not a jump
+  if was and (was[1] ~= p[1] or was[3] ~= p[3] or math.abs((was[4] or 0) - (p[4] or 0)) > 1 or math.abs((was[5] or 0) - (p[5] or 0)) > 1) then
+    ns.glide(f, function() replace(f) end)
+  else
+    replace(f)
+  end
 end
 
 -- the visible part of the ability ring, from its icons

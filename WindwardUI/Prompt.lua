@@ -33,12 +33,16 @@ end
 
 local pill = CreateFrame("Frame", "WindwardUIPrompt", UIParent)
 pill:SetFrameStrata("MEDIUM")
-pill:SetSize(110, 42)
+local PILL = 42
+-- The game's button pictures leave room around the button: it fills about half its square (measured on screen). The
+-- button itself is 60% of the line it stands in, so it sits inside the pill with room above and below, like the word.
+local FILL, GLYPH = 0.52, 0.6 / 0.52
+pill:SetSize(110, PILL)
 pill:Hide()
 T.native(pill)
 local btn = pill:CreateTexture(nil, "ARTWORK")
-btn:SetSize(58, 58) -- the picture has room around it
-btn:SetPoint("CENTER", pill, "LEFT", 25, 0)
+btn:SetSize(PILL * GLYPH, PILL * GLYPH)
+btn:SetPoint("CENTER", pill, "LEFT", 8 + PILL * GLYPH * FILL / 2 + 6, 0)
 local letter = T.gameText(pill, 24, C.title)
 letter:SetPoint("LEFT", pill, "LEFT", 15, 0)
 local word = T.gameText(pill, 22, C.plain)
@@ -132,7 +136,7 @@ local function draw()
   btn:SetShown(ok or false)
   letter:SetText(ok and "" or alt or k or "X")
   word:SetText(what)
-  local x = ok and 46 or 15 + math.ceil(letter:GetStringWidth()) + 10
+  local x = ok and math.ceil(14 + PILL * GLYPH * FILL + 9) or 15 + math.ceil(letter:GetStringWidth()) + 10
   if word.at ~= x then
     word.at = x
     word:SetPoint("LEFT", pill, "LEFT", x, 0)
@@ -175,7 +179,7 @@ local function build()
   local W = 0
   for i, k in ipairs(KEYS) do
     local t = keys:CreateTexture(nil, "ARTWORK")
-    t:SetSize(54, 54) -- the pictures have room around them
+    t:SetSize(40 * GLYPH, 40 * GLYPH) -- as in the pill: three quarters of its line
     k.t, k.x, k.y = t, i > 4 and 1 or 0, -10 - ((i - 1) % 4) * 40
     local fs = T.gameText(keys, 18, C.plain)
     fs:SetPoint("LEFT", t, "CENTER", 26, 0)
@@ -189,7 +193,8 @@ local function build()
     W = math.max(W, fs:GetStringWidth())
   end
   local cw = 36 + 8 + W + 22
-  for _, k in ipairs(KEYS) do k.t:SetPoint("TOPLEFT", keys, "TOPLEFT", 5 + k.x * cw, k.y + 9) end
+  -- each picture centred where the larger one was: on its line, with the text beside it
+  for _, k in ipairs(KEYS) do k.t:SetPoint("CENTER", keys, "TOPLEFT", 32 + k.x * cw, k.y - 18) end
   keys:SetSize(14 + cw * 2, 4 * 40 + 16)
   keys:Hide()
 end

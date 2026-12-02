@@ -240,7 +240,7 @@ local function lay(state)
   card:Mark()
 end
 -- over the bottom of the screen, where it is free
-local putFor
+local putFor, fadeOf
 local function put()
   local W, H, u = UIParent:GetWidth(), UIParent:GetHeight(), ns.unit()
   local big = math.max(1, math.min(ns.UPTO, ns.readSize() / (15 * u)))
@@ -258,6 +258,13 @@ local function put()
   else
     local fx, fy = ns.spot(x, y, w, h, card)
     if fx then x, y = fx, fy end
+  end
+  -- somewhere else while it is shown: it comes up again there, softly, instead of jumping
+  local l = card:IsShown() and card:GetLeft()
+  if l and fadeOf and (math.abs(l * card:GetScale() - x) > 2 or math.abs(card:GetBottom() * card:GetScale() - y) > 2) then
+    card.level = 0
+    card:SetAlpha(0)
+    fadeOf:Show()
   end
   card:SetScale(s)
   card:ClearAllPoints()
@@ -298,10 +305,10 @@ local function fireFrames()
 end
 local function fireFade(sitting)
   if sitting then
-    for _, f in ipairs(fireFrames()) do ns.stage.vote(f, "fire", 0, 1.5) end
+    for _, f in ipairs(fireFrames()) do ns.stage.vote(f, "fire", 0, 0.35) end
     fading = true
   elseif fading then
-    for _, f in ipairs(fireList) do ns.stage.vote(f, "fire", nil, InCombatLockdown() and 0 or 0.3) end
+    for _, f in ipairs(fireList) do ns.stage.vote(f, "fire", nil, InCombatLockdown() and 0 or 0.2) end
     fading = false
   end
 end
@@ -402,9 +409,10 @@ local function over()
 end
 local fade = CreateFrame("Frame")
 fade:Hide()
+fadeOf = fade
 fade:SetScript("OnUpdate", ns.guard("camp", function(self, dt)
   local to = card.want and 1 or 0
-  card.level = to > card.level and math.min(to, card.level + dt * 3) or math.max(to, card.level - dt * 1.4)
+  card.level = to > card.level and math.min(to, card.level + dt * 6) or math.max(to, card.level - dt * 5)
   card:SetAlpha(card.level)
   if card.level == to then
     if to == 0 then card:Hide() end
