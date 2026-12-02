@@ -12,16 +12,17 @@ permissions:
 
 jobs:
   mark:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windwardui]
     outputs:
       changed: ${{ steps.game.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: "3.12"
+      - name: Python
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - id: game
         run: python tools/release.py game
       - if: steps.game.outputs.changed == 'true'
