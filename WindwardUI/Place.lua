@@ -149,7 +149,11 @@ local function match(n, list)
   for _, p in ipairs(list) do if n:find(p) then return true end end
 end
 -- frames of the cooldown cluster and unit frames that hang from UIParent, with their base anchor (taken once)
+-- walks every frame of the game: costly, so only after a change of screen or size, or once in a while
+local capturedAt, captureNow = -99, true
 local function capture()
+  if not captureNow and GetTime() - capturedAt < 60 then return end
+  captureNow, capturedAt = false, GetTime()
   local f = EnumerateFrames()
   while f do
     pcall(function()
@@ -792,7 +796,6 @@ local function signature()
         local z = size(f)
         if z then add(z[1], z[2]) end
       end
-      if k == "dm1" or k == "dm2" or k == "group" then t[#t + 1] = f:IsVisible() and "v" or "h" end
     end
   end
   for _, n in ipairs({ "EllesmereEAB_XPBar", "EllesmereEAB_RepBar", "BetterForeverXPBar" }) do t[#t + 1] = _G[n] and _G[n]:IsShown() and "x" or "-" end
@@ -808,7 +811,7 @@ local function watch()
   if not lastSig then lastSig = s return end
   if s == lastSig then newSig = nil return end
   if s ~= newSig then newSig, sigAt = s, GetTime() return end
-  if GetTime() - sigAt < 1.5 or GetTime() - again < 4 then return end
+  if GetTime() - sigAt < 1.5 or GetTime() - again < 15 then return end
   lastSig, newSig, again = s, nil, GetTime()
   plog("changed " .. s)
   ns.applyLayout("changed")
@@ -834,7 +837,7 @@ ev:SetScript("OnEvent", function(_, e)
     if not missed then return end
   end
   if InCombatLockdown() then missed = true return end
-  if e == "DISPLAY_SIZE_CHANGED" or e == "UI_SCALE_CHANGED" then release() end
+  if e == "DISPLAY_SIZE_CHANGED" or e == "UI_SCALE_CHANGED" or e == "PLAYER_ENTERING_WORLD" then release(); captureNow = true end
   if pending then return end
   pending = true
   C_Timer.After(ready and 1 or 6, function()

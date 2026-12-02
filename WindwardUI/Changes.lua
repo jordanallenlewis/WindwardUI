@@ -1,6 +1,11 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.1", "December 2, 2026", {
+    "Fixed: with a controller, item tooltips at a shop or in the bags flickered. They stay where the game puts them.",
+    "Fixed: the campfire card could say you received the camp's gifts right after a fight.",
+    "Smoother: the layout is worked out less often while playing, and the costly look at every frame only happens after a change of screen or size.",
+  } },
   { "3.1.0", "December 1, 2026", {
     "Simpler. /windward opens one small card with one button. All options are behind it, on fewer pages with fewer lines.",
     "The card at a campfire says less: how long, who is near, and a button to say hello.",

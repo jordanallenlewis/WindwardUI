@@ -43,12 +43,15 @@ end
 ns.BLESSED = 7
 local GONE, LEFT = { warm = 2.5, near = 4 }, 30
 function ns.campState(f, mem, now)
-  local had = mem.benefit
-  mem.benefit = f.benefit or false
+  -- in a fight the camp's aura may not be readable: what it was before stands, and the first moments after are not a gift
   if f.combat or f.dead then
     mem.blessedAt, mem.warmAt, mem.nearAt, mem.ends, mem.sat = nil, nil, nil, nil, nil
+    mem.fightAt = now
     return
   end
+  local had = mem.benefit
+  mem.benefit = f.benefit or false
+  if mem.fightAt and now - mem.fightAt < 5 then had = nil end
   if f.warm then
     mem.ends = type(f.warm) == "number" and f.warm or mem.ends or now + 60
     mem.warmAt = now

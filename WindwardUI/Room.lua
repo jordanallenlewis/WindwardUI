@@ -170,21 +170,6 @@ function ns.covers(r)
   return ns.ringAt and ns.overlap(r, ns.ringAt) or false
 end
 
--- what an item says
-local function tips(wins)
-  local t = GameTooltip
-  if #wins == 0 or not seen(t) then return end
-  local box = rect(t)
-  if not box or not hits(box, wins) then return end
-  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-  local x, y = ns.beside(box, wins, W, H)
-  if not x then return end
-  local k = UIParent:GetEffectiveScale() / t:GetEffectiveScale()
-  t:ClearAllPoints()
-  -- by its top, or it grows over the window as lines are added
-  t:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x * k, (y + box[4] - box[2]) * k)
-end
-
 -- something is out of sight for a window right now
 function ns.madeRoom() return chatWas or ns.stage.any("window") end
 local open = 0
@@ -197,7 +182,6 @@ local function work()
   for _, w in ipairs(wins) do if not w.hint then open = open + 1 end end
   if not on then wins = {} end
   chat(wins)
-  if livePad() then tips(wins) end
   if #wins == 0 then
     if ns.stage.any("window") then
       ns.stage.clear("window", nil, 0.15)
@@ -214,6 +198,6 @@ local function work()
     end
   end
 end
-C_Timer.NewTicker(0.05, ns.guard("room", work))
+C_Timer.NewTicker(0.1, ns.guard("room", work))
 ns.answer("windowsOpen", ns.windowsOpen)
 ns.answer("madeRoom", ns.madeRoom)

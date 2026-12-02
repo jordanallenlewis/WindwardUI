@@ -187,7 +187,7 @@ ev:SetScript("OnEvent", function(_, e)
     redraw()
   end
 end)
-C_Timer.NewTicker(0.05, ns.guard("quest display", hideLists))
+C_Timer.NewTicker(0.1, ns.guard("quest display", hideLists))
 ns.answer("focusSize", ns.focusSize)
 ns.hear("arranged", ns.placeFocus)
 ns.answer("trackerInUse", ns.trackerInUse)
