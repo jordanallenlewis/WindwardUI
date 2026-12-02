@@ -679,13 +679,20 @@ def camera():
       function DynamicCam:DeleteCustomSituation(id) self.db.profile.situations[id] = nil; self.deleted = self.deleted + 1 end
       function DynamicCam:UpdateSituation() end
       function DynamicCam:EvaluateSituations() end
+      ZOOM_NOW = 6
+      function GetCameraZoom() return ZOOM_NOW end
+      function CameraZoomIn(d) ZOOM_NOW = ZOOM_NOW - d end
+      InputUtil = InputUtil or {}
+      InputUtil.IsGamepadUIEnabled = function() return true end
     """)
     g.WindwardUIDB = L.eval("{ schema = 2, opt = { camera = true } }")
     ns = load(L)
-    for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
+    for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD", True, False)):
         g.fire(*e)
-    for _ in range(4):
+    for _ in range(8):
         g.tick()
+    # the Gamepad UI puts the camera back where it last was as it loads: after that, it comes in over the shoulder
+    check(abs(g.ZOOM_NOW - 3) < 0.3, f"camera: not brought in after login, at {g.ZOOM_NOW}")
     def mine():
         return [s for s in g.DynamicCam.db.profile.situations.values() if s.name == "WindwardUI: controller"]
     m = mine()
@@ -698,10 +705,12 @@ def camera():
         v = m[0].viewZoom
         check(v and v.enabled and v.viewZoomType == "zoom" and v.zoomType == "set" and 2.5 <= v.zoomValue <= 3.5
               and v.zoomValue <= pts[1].zoom, "camera: not close over the shoulder")
-    g.fire("PLAYER_ENTERING_WORLD")
+    g.ZOOM_NOW = 8
+    g.fire("PLAYER_ENTERING_WORLD", False, False)
     for _ in range(4):
         g.tick()
     check(len(mine()) == 1, "camera: made twice")
+    check(g.ZOOM_NOW == 8, "camera: pulled in again on a loading screen")
     ns.set("camera", False)
     check(len(mine()) == 0 and g.DynamicCam.db.profile.situations["300"] is not None, "camera: not taken away, or took another")
     check("camera" in [e for e in ns.OPTIONS.keys()] and ns.OPTIONS.camera is False, "camera: on by default")

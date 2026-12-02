@@ -46,7 +46,18 @@ local function apply()
   end
 end
 local applying = ns.guard("camera", apply)
+-- As it loads, the Gamepad UI puts the camera back where it last was, over DynamicCam's start: once it has, the camera
+-- comes in over the shoulder. Only after a login or a reload; a loading screen leaves the player's zoom alone.
+local function closeIn()
+  if not (ns.on("camera") and ns.livePad() and type(_G.DynamicCam) == "table") then return end
+  local z = GetCameraZoom and GetCameraZoom()
+  if type(z) == "number" and z > ZOOM + 0.2 and CameraZoomIn then CameraZoomIn(z - ZOOM) end
+end
+local closing = ns.guard("camera", closeIn)
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-ev:SetScript("OnEvent", function() C_Timer.After(2, applying) end)
+ev:SetScript("OnEvent", function(_, _, login, reload)
+  C_Timer.After(2, applying)
+  if login or reload then C_Timer.After(3, closing) end
+end)
 ns.hear("set", function(key) if key == "camera" then applying() end end)
