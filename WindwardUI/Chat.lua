@@ -226,9 +226,9 @@ end)
 -- until it is over (everything is arranged around it), and nothing grows.
 local big, keptSize, due = nil, nil, {}
 -- by two corners: a size that is set lets the game lay out its tabs in the name of an addon, and whispers break on that
-local function corners(f, w, h)
+local function corners(f, w, h, l, b)
   local p = f.SetPointBase or f.SetPoint
-  local l, b = f:GetLeft(), f:GetBottom()
+  if not l then l, b = f:GetLeft(), f:GetBottom() end
   if not l then return end
   ;(f.ClearAllPointsBase or f.ClearAllPoints)(f)
   p(f, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
@@ -241,7 +241,8 @@ local function euiSize(c, k)
     local font = c.chatFontSize or select(2, f:GetFont())
     if type(font) ~= "number" then return end
     local w, h = f:GetWidth(), f:GetHeight()
-    keptSize = { cfg = c, size = c.chatSize, font = c.chatFontSize, edit = c.editBoxFontSize, w = w, h = h, pts = {} }
+    keptSize = { cfg = c, size = c.chatSize, font = c.chatFontSize, edit = c.editBoxFontSize, w = w, h = h, pts = {},
+      pos = c.chatPosition, l = f:GetLeft(), b = f:GetBottom() }
     for i = 1, NUM_CHAT_WINDOWS or 10 do
       local _, pt = GetChatWindowInfo(i)
       if type(pt) == "number" and pt > 0 then keptSize.pts[i] = pt end
@@ -249,7 +250,11 @@ local function euiSize(c, k)
     c.chatSize = { w = math.floor(w * k[1]), h = math.floor(h * k[2]) }
     c.chatFontSize = math.floor(font * k[3] + 0.5)
     if c.editBoxFontSize then c.editBoxFontSize = math.floor(c.editBoxFontSize * k[3] + 0.5) end
-    corners(f, c.chatSize.w, c.chatSize.h)
+    -- in the middle of the screen, at the bottom: EllesmereUI keeps its chat where its own saved spot says
+    local q = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local l, b = (UIParent:GetWidth() / q - c.chatSize.w) / 2, k.b / q
+    if c.chatPosition then c.chatPosition = { point = "BOTTOM", relPoint = "BOTTOM", x = 0, y = b } end
+    corners(f, c.chatSize.w, c.chatSize.h, l, b)
     if set then for i, pt in pairs(keptSize.pts) do pcall(set, i, math.floor(pt * k[3] + 0.5)) end end
   elseif not k and keptSize then
     local s = keptSize
@@ -257,7 +262,8 @@ local function euiSize(c, k)
     s.cfg.chatFontSize, s.cfg.editBoxFontSize = s.font, s.edit
     -- one that had no size of its own there gets its old one for a moment, so that it goes back
     s.cfg.chatSize = s.size or { w = s.w, h = s.h }
-    corners(_G.ChatFrame1, s.w, s.h)
+    if s.pos then s.cfg.chatPosition = s.pos end
+    corners(_G.ChatFrame1, s.w, s.h, s.l, s.b)
     if not s.size then C_Timer.After(8, function() if not keptSize then s.cfg.chatSize = nil end end) end
     if set then for i, pt in pairs(s.pts) do pcall(set, i, pt) end end
   else
@@ -273,10 +279,10 @@ local function grow(on)
     if not l then return end
     local q = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local W, H, p = UIParent:GetWidth(), UIParent:GetHeight(), ns.chatPad() or { 0, 0, 0, 0 }
-    local ring = ns.ask("ringAt")
-    local right = math.min(W * 0.46, ring and ring[1] or W) - p[3] - 12 * ns.unit()
-    local kw, kh, kt = ns.chatGrown(l * q, b * q, w * q, h * q, right, H * 0.56 - p[4])
-    big = { kw, kh, kt }
+    -- everything else has gone (Camp.lua): the chat is the middle of things, wide and tall, letters a good deal larger
+    local bottom = ns.margin() * ns.unit() + p[2]
+    local kw, kh, kt = ns.chatCentred(w * q, h * q, W, H - bottom - p[4])
+    big = { kw, kh, kt, b = bottom }
   else
     big = nil
   end

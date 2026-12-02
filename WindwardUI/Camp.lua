@@ -132,7 +132,7 @@ local function build()
   card = CreateFrame("Frame", "WindwardUICamp", UIParent)
   card:Hide()
   card:SetFrameStrata("MEDIUM")
-  card:SetSize(400, 140)
+  card:SetSize(400, 160)
   card:EnableMouse(true)
   T.solidify(card, T.native(card))
   card.title = T.gameText(card, 19, C.title)
@@ -187,6 +187,9 @@ local function build()
     end
   end
   card.names, card.whoShown, card.row = {}, {}, 2
+  -- how to reach it with a controller, said on it
+  card.hint = T.gameText(card, 13, C.quiet)
+  card.hint:SetPoint("BOTTOMLEFT", 18, 10)
   card:RegisterEvent("PLAYER_REGEN_DISABLED")
   card:SetScript("OnEvent", function() ns.campFocus(false); card:Hide(); card.level = 0 end)
 end
@@ -199,6 +202,7 @@ function ns.campFocus(on)
     card:Show()
   end
   card.focus, at, card.row = on, 1, 2
+  ns.plog("camp focus " .. tostring(on))
   if not InCombatLockdown() then
     card:EnableGamePadButton(on)
     pcall(card.SetPropagateKeyboardInput, card, not on)
@@ -217,7 +221,7 @@ local function lay(state)
   for _, b in ipairs(shown) do
     b:SetWidth(w)
     b:ClearAllPoints()
-    b:SetPoint("BOTTOMLEFT", x, 13)
+    b:SetPoint("BOTTOMLEFT", x, 30)
     x = x + w + 6
   end
   card.shown, at = shown, math.min(at, #shown)
@@ -236,8 +240,13 @@ local function put()
   local w, h = card:GetWidth() * s, card:GetHeight() * s
   local ring = ns.ask("ringAt")
   local x, y = W / 2 - w / 2, math.max(H * 0.17, ring and ring[4] + H * 0.06 or 0)
-  local fx, fy = ns.spot(x, y, w, h, card)
-  if fx then x, y = fx, fy end
+  if ns.ask("chatBig") then
+    -- the chat has the bottom of the middle: the card stays at the top, in the middle
+    x, y = W / 2 - w / 2, H - ns.margin() * u - h
+  else
+    local fx, fy = ns.spot(x, y, w, h, card)
+    if fx then x, y = fx, fy end
+  end
   card:SetScale(s)
   card:ClearAllPoints()
   card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
@@ -324,6 +333,8 @@ local function show(state, f)
   if card.row == 1 and #whoShown == 0 then card.row, at = 2, 1 end
   card.near:SetText(#names == 0 and "No one near yet" or "")
   card.near:SetShown(#names == 0)
+  card.hint:SetText(not ns.livePad() and "" or card.focus and "D-pad: choose    A: do it    B: done"
+    or "Hold Y to greet someone")
   card:Mark()
   if card.laid ~= (state == "near") then
     card.laid = state == "near"
@@ -388,8 +399,9 @@ local function work()
     card.level = 0
   end
   if not card then return end
+  -- sitting by the fire it is always there; near one, it comes and goes as before
   local want = state ~= nil and not ns.ask("windowsOpen")
-    and (now < saidUntil or card.focus or now - looked < 4 or card:IsShown() and over() or state ~= "near" and putFor and over()) or false
+    and (sitting or now < saidUntil or card.focus or now - looked < 4 or card:IsShown() and over() or state ~= "near" and putFor and over()) or false
   if want then
     show(state, f)
     if not card:IsShown() then

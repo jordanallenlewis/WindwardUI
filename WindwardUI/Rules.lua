@@ -28,6 +28,13 @@ end
 
 -- The chat while people are together: how many times as wide, as high and as large in its text. x, y, w, h: where it is;
 -- right, top: how far it may reach. No smaller than it is, and the text no larger than the window carries.
+-- By a campfire, alone on the screen: about half its width, under half its height, never smaller than it was.
+function ns.chatCentred(w, h, W, room)
+  if not (w and h) or w < 20 or h < 20 then return 1, 1, 1 end
+  local kw = math.max(1, math.min(2.4, W * 0.56 / w))
+  local kh = math.max(1, math.min(2.2, room * 0.45 / h))
+  return kw, kh, math.max(1, math.min(1.45, kw * 0.7, kh * 0.8))
+end
 function ns.chatGrown(x, y, w, h, right, top)
   if not (w and h) or w < 20 or h < 20 then return 1, 1, 1 end
   local kw = math.max(1, math.min(1.6, (right - x) / w))
