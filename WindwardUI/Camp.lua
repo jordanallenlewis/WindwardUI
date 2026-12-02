@@ -166,7 +166,13 @@ local function build()
     card.people[i] = b
   end
   -- with a controller: hold Y to reach the buttons; up and down go between the people and what to do
+  -- Sitting by the fire, the card has the D-pad and A, and only those: every other button does what it always does.
+  -- Near a fire (holding Y brought it up), B lets go of it.
+  local NAV = { PADDLEFT = true, PADDRIGHT = true, PADDUP = true, PADDDOWN = true, PAD1 = true }
   card:SetScript("OnGamePadButtonDown", function(self, b)
+    local mine = NAV[b] or (b == "PAD2" and not self.seated)
+    if not InCombatLockdown() then self:SetPropagateKeyboardInput(not mine) end
+    if not mine then return end
     local list = self.row == 1 and self.whoShown or self.shown
     if b == "PADDLEFT" then at = math.max(1, at - 1) elseif b == "PADDRIGHT" then at = math.min(#list, at + 1)
     elseif b == "PADDUP" and #self.whoShown > 0 then self.row, at = 1, 1
@@ -199,9 +205,10 @@ local function build()
   card:SetScript("OnEvent", function() ns.campFocus(false); card:Hide(); card.level = 0 end)
 end
 local atFire, looked = nil, 0 -- what is so at the fire; when the card was last asked for
-function ns.campFocus(on)
+function ns.campFocus(on, seated)
   if not card or InCombatLockdown() and on then return end
   on = on and atFire ~= nil
+  card.seated = on and seated or nil
   if on then
     looked = GetTime()
     card:Show()
@@ -210,7 +217,7 @@ function ns.campFocus(on)
   ns.plog("camp focus " .. tostring(on))
   if not InCombatLockdown() then
     card:EnableGamePadButton(on)
-    pcall(card.SetPropagateKeyboardInput, card, not on)
+    pcall(card.SetPropagateKeyboardInput, card, true)
   end
   card:Mark()
 end
@@ -323,6 +330,7 @@ local function watchArrivals(sitting, now)
   if newcomer and now > newcomer.untilAt then newcomer = nil end
 end
 function ns.campNewcomer() return newcomer and newcomer.name or nil end
+function ns.campSeated() return card ~= nil and card.seated or false end
 function ns.campGreet()
   if not newcomer then return end
   emote("WELCOME", newcomer.name)
@@ -370,8 +378,8 @@ local function show(state, f)
     card.welcome:SetWidth(math.max(200, (card.welcome:GetFontString() and card.welcome:GetFontString():GetStringWidth() or 160) + 40))
   end
   card.welcome:SetShown(newcomer ~= nil)
-  card.hint:SetText(not ns.livePad() and "" or card.focus and "D-pad: choose    A: do it    B: done"
-    or "Hold Y to greet someone")
+  card.hint:SetText(not ns.livePad() and "" or card.seated and "D-pad: choose    A: do it"
+    or card.focus and "D-pad: choose    A: do it    B: done" or "Hold Y to greet someone")
   card:Mark()
   if card.laid ~= (state == "near") then
     card.laid = state == "near"
@@ -440,6 +448,9 @@ local function work()
   -- sitting by the fire it is always there; near one, it comes and goes as before
   local want = state ~= nil and not ns.ask("windowsOpen")
     and (sitting or now < saidUntil or card.focus or now - looked < 4 or card:IsShown() and over() or state ~= "near" and putFor and over()) or false
+  -- sitting with a controller: the card is in hand at once
+  if sitting and ns.livePad() and not InCombatLockdown() and not card.seated then ns.campFocus(true, true) end
+  if card.seated and not sitting then ns.campFocus(false) end
   if want then
     show(state, f)
     if not card:IsShown() then
@@ -461,6 +472,22 @@ local function work()
 end
 ns.answer("campBlessed", function() return was == "blessed" end)
 ns.answer("campNewcomer", ns.campNewcomer)
+ns.answer("campSeated", ns.campSeated)
+-- Sitting by the fire, what has faded away says nothing: no tooltip for it (the buffs are out of sight, and theirs covered
+-- the card). Checked once as a tooltip opens, never moved or held.
+local function faded(f)
+  for _ = 1, 6 do
+    if type(f) ~= "table" or f == UIParent then return false end
+    if ns.stage.has(f, "fire") then return true end
+    f = f.GetParent and f:GetParent()
+  end
+  return false
+end
+if GameTooltip then
+  GameTooltip:HookScript("OnShow", function(self)
+    if fading and faded(self:GetOwner()) then self:Hide() end
+  end)
+end
 C_Timer.NewTicker(0.25, ns.guard("camp", work))
 
 -- to look at it anywhere: /windward fire

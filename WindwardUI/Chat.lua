@@ -127,10 +127,10 @@ f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
   press = press + 1
   if not InCombatLockdown() then f:SetPropagateKeyboardInput(true) end
   if not livePad() then return end
-  -- someone has just come to the fire: Y welcomes them, and only that
-  if b == "PAD4" and not InCombatLockdown() and ns.ask("campNewcomer") then
+  -- sitting by the fire: Y welcomes whoever has just come, and opens nothing else (the buffs are out of sight there)
+  if b == "PAD4" and not InCombatLockdown() and (ns.ask("campNewcomer") or ns.ask("campSeated")) then
     f:SetPropagateKeyboardInput(false)
-    ns.campGreet()
+    if ns.ask("campNewcomer") then ns.campGreet() end
     return
   end
   local both = isDown("PADLSHOULDER") and isDown("PADRSHOULDER")
