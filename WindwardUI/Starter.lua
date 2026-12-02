@@ -25,6 +25,9 @@ ns.STARTER_ADDONS = {
   { "Baganator", "Baganator", "Bags made for the controller.", "baganator", nil, true }, -- only with the controller interface
   { "BetterForeverXP", "Better Forever XP", "A slim, good-looking XP bar.", "better-forever-xp" },
   { "Leatrix_Plus", "Leatrix Plus", "Sells junk, repairs, loots faster.", "leatrix-plus" },
+  { "Lucid", "Lucid", "The interface fades until you need it.", "lucid" },
+  { "Embers", "Embers", "A quiet moment at a campfire.", "emberscampfire" },
+  { "ForeverInteract", "Forever Interact", "Marks what you can use nearby.", "forever-interact" },
 }
 -- two addons for one job: the second steps aside for the first
 local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
@@ -123,6 +126,29 @@ for k, v in pairs({ showFriendlyNPCs = true, friendlyNPCNameSize = 17, friendlyN
 end
 ns.STARTER_VALUES = W
 
+-- Addons set up through their own command, once they are loaded: what was there before is kept for undo.
+-- Lucid's "balanced" preset: the game's own bars and frames dimmed, all there for a fight, a target, the mouse or a cast.
+local function lucidProfile()
+  local db = _G.LucidDB
+  if type(db) ~= "table" or type(db.profiles) ~= "table" then return end
+  local name = type(db.charProfile) == "table" and db.charProfile[(GetRealmName() or "") .. "-" .. (UnitName("player") or "")] or "Default"
+  return db.profiles[name]
+end
+ns.STARTER_CALLS = {
+  Lucid = { rev = 1,
+    run = function()
+      local p, cmd = lucidProfile(), SlashCmdList and SlashCmdList.LUCID
+      if not (p and cmd) then return end
+      local before = ns.copyOf(type(p.elements) == "table" and p.elements or {})
+      cmd("preset balanced")
+      return before
+    end,
+    undo = function(before)
+      local p = lucidProfile()
+      if p and type(before) == "table" then p.elements = ns.copyOf(before) end
+    end },
+}
+
 -------------------------------------------------------------------------------
 -- Writing and taking back
 -------------------------------------------------------------------------------
@@ -204,7 +230,14 @@ function ns.starterUnwrite()
       st.was[id] = nil
     end
   end
-  if next(st.was or {}) == nil then WindwardUIDB.starter = { state = "off" } end
+  for addon, before in pairs(type(st.before) == "table" and st.before or {}) do
+    local c = ns.STARTER_CALLS[addon]
+    if c and C_AddOns.IsAddOnLoaded(addon) then
+      pcall(c.undo, before)
+      st.before[addon] = nil
+    end
+  end
+  if next(st.was or {}) == nil and next(st.before or {}) == nil then WindwardUIDB.starter = { state = "off" } end
 end
 
 local function installed(id) return C_AddOns.DoesAddOnExist(id) end
@@ -289,6 +322,17 @@ function ns.starterKeep()
   end
   for _, a in ipairs(ns.STARTER_ADDONS) do
     if had(st, a[1]) < (REV[a[1]] or 1) and C_AddOns.IsAddOnLoaded(a[1]) then st.left[a[1]] = true end
+  end
+  st.called = type(st.called) == "table" and st.called or {}
+  for addon, c in pairs(ns.STARTER_CALLS) do
+    if (tonumber(st.called[addon]) or 0) < c.rev and C_AddOns.IsAddOnLoaded(addon) and not InCombatLockdown() then
+      local ok, before = pcall(c.run)
+      if ok and before ~= nil then
+        st.called[addon] = c.rev
+        st.before = type(st.before) == "table" and st.before or {}
+        if st.before[addon] == nil then st.before[addon] = before end
+      elseif not ok then ns.plog("starter " .. addon .. " " .. tostring(before)) end
+    end
   end
 end
 
@@ -389,7 +433,7 @@ function ns.starterUndo()
   end
   if st.chat and here or WindwardUICharDB and WindwardUICharDB.tabsMade then pcall(FCF_ResetChatWindows) end
   if WindwardUICharDB then WindwardUICharDB.tabs, WindwardUICharDB.tabsMade = nil, nil end
-  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done, st.cvarRev, st.who, st.use = "undo", nil, nil, nil, nil, nil, nil, nil, nil, nil
+  st.state, st.addons, st.opt, st.cvars, st.chat, st.left, st.done, st.cvarRev, st.who, st.use, st.called = "undo", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
   ns.unsize()
   return true
 end

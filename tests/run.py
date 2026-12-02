@@ -183,6 +183,21 @@ def autopilot():
         g.fire("PLAYER_LOGOUT")
         log = list(g.WindwardUIDB.padLog.values()) if g.WindwardUIDB.padLog else []
         check(not any("ERR" in x for x in log), "autopilot " + db + ": " + "; ".join(x for x in log if "ERR" in x))
+    # Lucid is set up through its own command, and put back as it was
+    L, g, ns = start("lucid", "{ schema = 2, starter = { state = 'on', left = {}, done = {}, was = {}, opt = {}, addons = {}, cvars = {} } }")
+    L.execute("""
+      C_AddOns.IsAddOnLoaded = function(i) return i == "Lucid" end
+      LucidDB = { profiles = { Default = { elements = { player = { enabled = false } } } } }
+      SlashCmdList.LUCID = function(m) LucidDB.profiles.Default.elements = { player = { enabled = true, baseAlpha = 0.5 } }; LUCIDCALL = m end
+    """)
+    ns.starterKeep()
+    check(g.LUCIDCALL == "preset balanced" and g.LucidDB.profiles.Default.elements.player.enabled, "lucid: not set up")
+    g.LUCIDCALL = None
+    ns.starterKeep()
+    check(g.LUCIDCALL is None, "lucid: set up twice")
+    check(ns.starterUndo() is True, "lucid: no undo")
+    g.fire("PLAYER_LOGOUT")
+    check(g.LucidDB.profiles.Default.elements.player.enabled is False, "lucid: not put back")
     # nameplates came with 1.3.0: written for someone who had Autopilot on before, and nothing else again
     L, g, ns = start("autopilot later", "{ schema = 2, starter = { state = 'on', left = {}, done = { EllesmereUI = true }, was = {}, opt = {}, addons = {}, cvars = {} } }")
     L.execute("""

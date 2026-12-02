@@ -7,7 +7,7 @@
 ## IconTexture: Interface\AddOns\WindwardUI\Media\leaf
 ## AddonCompartmentFunc: WindwardUI_Toggle
 ## X-License: MIT
-## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever, Questie, Leatrix_Plus, DialogueUI, Baganator, BetterForeverXP
+## OptionalDeps: EllesmereUI, EllesmereUIChat, EllesmereUIActionBars, EllesmereUIUnitFrames, EllesmereUIResourceBars, OpenMap, OpenMapMinimap, Spoken, SpokenAll, ShortestPathForever, Questie, Leatrix_Plus, DialogueUI, Baganator, BetterForeverXP, Lucid, Embers, ForeverInteract
 ## SavedVariables: WindwardUIDB
 ## SavedVariablesPerCharacter: WindwardUICharDB
 # kernel

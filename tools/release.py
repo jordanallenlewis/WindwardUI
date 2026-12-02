@@ -12,7 +12,7 @@ ADDON = os.path.join(ROOT, "WindwardUI")
 TOC = os.path.join(ADDON, "WindwardUI.toc")
 CHANGES = os.path.join(ADDON, "Changes.lua")
 PROJECT = 1845112
-OPTIONAL = ["ellesmereui", "openmap", "openmap-minimap", "shortest-path-forever", "spoken", "questie", "dialogueui", "leatrix-plus", "baganator", "better-forever-xp"]
+OPTIONAL = ["ellesmereui", "openmap", "openmap-minimap", "shortest-path-forever", "spoken", "questie", "dialogueui", "leatrix-plus", "baganator", "better-forever-xp", "lucid", "emberscampfire", "forever-interact"]
 
 
 def read(p):
