@@ -47,6 +47,7 @@ Camp.lua
 Guard.lua
 # shell
 Starter.lua
+Camera.lua
 Changes.lua
 Menu.lua
 Welcome.lua

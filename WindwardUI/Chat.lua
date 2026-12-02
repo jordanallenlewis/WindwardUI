@@ -284,8 +284,34 @@ function ns.placeEuiChat(r)
     if font then c.chatFontSize = font end
     corners(f, w, h, x, y)
     if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
+    ns.chatTails()
   end, "chat")
 end
+-- EllesmereUI's message frame clips its lines at its own bottom edge, where the last line's box ends, and the tails of
+-- g, y and p hang below that box: they were cut. Its clip (the FontStringContainer) reaches a little lower, into the
+-- message box's own margin. The lines stay where they are, so Blizzard's links under them stay lined up.
+local TAILS = 8
+function ns.chatTails()
+  local CFD = type(EllesmereUI) == "table" and EllesmereUI._chatCFD
+  if type(CFD) ~= "function" then return end
+  for i = 1, NUM_CHAT_WINDOWS or 10 do
+    local cf = _G["ChatFrame" .. i]
+    local bg = cf and CFD(cf).bg
+    if bg then
+      for _, c in ipairs({ bg:GetChildren() }) do
+        local fsc = c.isScrollingMessageFrame and c.FontStringContainer
+        if fsc and select(5, fsc:GetPoint(2)) ~= -TAILS then
+          fsc:ClearAllPoints()
+          fsc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+          fsc:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, -TAILS)
+        end
+      end
+    end
+  end
+end
+local tails = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_CHAT_WINDOWS", "UPDATE_FLOATING_CHAT_WINDOWS" }) do pcall(tails.RegisterEvent, tails, e) end
+tails:SetScript("OnEvent", function() C_Timer.After(1, ns.guard("chat", ns.chatTails)) end)
 ns.answer("chatOwn", ns.chatOwn)
 ns.answer("chatFrames", function() return chatFrames() end)
 ns.answer("placeEuiChat", ns.placeEuiChat)

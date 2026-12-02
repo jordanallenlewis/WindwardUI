@@ -619,6 +619,16 @@ function ellesmereChat()
   local tb = M.CreateTexture(tabs)
   tb._points = { { "TOPLEFT", tabs, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", tabs, "BOTTOMRIGHT", 0, 0 } }
   ECHAT_TABS = tabs
+  -- its own message frame on the panel: lines stand on its bottom edge, its FontStringContainer clips them (setAllPoints)
+  local smf = object("ScrollingMessageFrame", nil, panel)
+  smf.isScrollingMessageFrame = true
+  smf._points = { { "TOPLEFT", panel, "TOPLEFT", 6, -6 }, { "BOTTOMRIGHT", panel, "BOTTOMRIGHT", -6, 6 } }
+  smf.FontStringContainer = object("Frame", nil, smf)
+  smf.FontStringContainer._points = { { "TOPLEFT", smf, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", smf, "BOTTOMRIGHT", 0, 0 } }
+  ECHAT_SMF = smf
+  local cfd = {}
+  EllesmereUI._chatCFD = function(cf) cfd[cf] = cfd[cf] or {}; return cfd[cf] end
+  EllesmereUI._chatCFD(ChatFrame1).bg = panel
   function _ECHAT_RefreshAll()
     local p, s = chat.chatPosition, chat.chatSize or { w = 430, h = 180 }
     show(ChatFrame1)

@@ -682,6 +682,11 @@ def chatfit():
             now = G.rect(g.ChatFrame1)
             check(now and abs(now[1] - c[1]) <= 2 and abs(now[0] - c[0]) <= 2, f"{name}: the chat moved {c} -> {now}")
             check(now and now[1] < H * 0.25, f"{name}: the chat is not at the bottom {now}")
+            # the tails of g, y and p on the last line hang below its line box: the clip reaches below the lines' edge
+            fsc = g.ECHAT_SMF.FontStringContainer
+            low = [p for p in fsc._points.values() if str(p[1]).startswith("BOTTOM")]
+            check(low and all((p[5] or 0) <= -4 for p in low),
+                  f"{name}: the last line's tails are cut at the chat's bottom edge")
             G.clean("")
 
 

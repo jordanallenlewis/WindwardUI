@@ -664,7 +664,46 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver):
+def camera():
+    """with a controller, the camera over the shoulder: one DynamicCam situation of WindwardUI's own, and gone when turned off"""
+    L = runtime()
+    g = L.globals()
+    L.execute("""
+      DynamicCam = { db = { profile = { situations = { ["300"] = { name = "NPC Interaction", enabled = false } } } }, made = 0, deleted = 0 }
+      function DynamicCam:CreateCustomSituation(name)
+        self.made = self.made + 1
+        local s = { name = name, enabled = false, situationSettings = { cvars = {} } }
+        self.db.profile.situations["custom" .. self.made] = s
+        return s, "custom" .. self.made
+      end
+      function DynamicCam:DeleteCustomSituation(id) self.db.profile.situations[id] = nil; self.deleted = self.deleted + 1 end
+      function DynamicCam:UpdateSituation() end
+      function DynamicCam:EvaluateSituations() end
+    """)
+    g.WindwardUIDB = L.eval("{ schema = 2, opt = { camera = true } }")
+    ns = load(L)
+    for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
+        g.fire(*e)
+    for _ in range(4):
+        g.tick()
+    def mine():
+        return [s for s in g.DynamicCam.db.profile.situations.values() if s.name == "WindwardUI: controller"]
+    m = mine()
+    check(len(m) == 1 and m[0].enabled and m[0].priority < 110 and "IsGamepadUI" in m[0].condition, "camera: no controller situation")
+    if m:
+        z = m[0].situationSettings.cvarsZoomBased.test_cameraOverShoulder
+        pts = list(z.points.values())
+        check(z.enabled and pts[0].value > 0 and pts[-1].value == 0, "camera: not over the shoulder up close and centred far out")
+    g.fire("PLAYER_ENTERING_WORLD")
+    for _ in range(4):
+        g.tick()
+    check(len(mine()) == 1, "camera: made twice")
+    ns.set("camera", False)
+    check(len(mine()) == 0 and g.DynamicCam.db.profile.situations["300"] is not None, "camera: not taken away, or took another")
+    check("camera" in [e for e in ns.OPTIONS.keys()] and ns.OPTIONS.camera is False, "camera: on by default")
+
+
+for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver, camera):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

@@ -25,11 +25,12 @@ ns.STARTER_ADDONS = {
   { "Baganator", "Baganator", "Bags made for the controller.", "baganator", nil, true }, -- only with the controller interface
   { "BetterForeverXP", "Better Forever XP", "A slim, good-looking XP bar.", "better-forever-xp" },
   { "Leatrix_Plus", "Leatrix Plus", "Sells junk, repairs, loots faster.", "leatrix-plus" },
+  { "DynamicCam", "DynamicCam", "The camera over the shoulder.", "dynamiccam", nil, true }, -- only with the controller interface
 }
 -- two addons for one job: the second steps aside for the first
 local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
   { "EllesmereUI", "EllesmereUIMythicTimer" } }
-local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room", "rest", "rested", "camp", "bezel" }
+local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room", "rest", "rested", "camp", "bezel", "camera" }
 local CVARS = {
   { "cameraDistanceMaxZoomFactor", "2.6" }, { "cameraZoomSpeed", "20" }, { "showTimestamps", "%I:%M " },
   { "nameplateShowEnemies", "1" }, { "nameplateShowFriendlyPlayers", "1" }, { "nameplateShowOnlyNameForFriendlyPlayerUnits", "1" },

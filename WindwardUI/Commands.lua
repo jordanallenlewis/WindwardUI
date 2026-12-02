@@ -1,6 +1,6 @@
 -- /windward
 local _, ns = ...
-local LIVE = { bezel = true, comfort = true, rest = true, rested = true, camp = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true } -- at once, no reload
+local LIVE = { bezel = true, comfort = true, rest = true, rested = true, camp = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true, camera = true } -- at once, no reload
 local PAGES = { home = "home", autopilot = "autopilot", starter = "autopilot", options = "layout", layout = "layout", screens = "screens", elements = "elements", controller = "controller",
   companions = "autopilot", share = "share", fonts = "fonts", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
