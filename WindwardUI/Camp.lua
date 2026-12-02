@@ -483,10 +483,40 @@ local function faded(f)
   end
   return false
 end
-if GameTooltip then
-  GameTooltip:HookScript("OnShow", function(self)
-    if fading and faded(self:GetOwner()) then self:Hide() end
-  end)
+-- ... and nothing covers the card while sitting: a tooltip over it that is not its own goes (hidden, never moved, so
+-- nothing fights over where it is).
+local function rectOf(f)
+  local l, b, w, h = f:GetRect()
+  if not l or issecretvalue and (issecretvalue(l) or issecretvalue(w)) then return end
+  local s = f:GetEffectiveScale()
+  return l * s, b * s, (l + w) * s, (b + h) * s
+end
+local function covers(tip, f)
+  if not (f and f:IsVisible()) then return false end
+  local a1, b1, c1, d1 = rectOf(tip)
+  local a2, b2, c2, d2 = rectOf(f)
+  return a1 and a2 and a1 < c2 and c1 > a2 and b1 < d2 and d1 > b2 or false
+end
+local function ours(o)
+  for _ = 1, 4 do
+    if o == nil or o == UIParent then return false end
+    if o == card then return true end
+    o = o.GetParent and o:GetParent()
+  end
+  return false
+end
+local function guardCard(tip)
+  if not (fading and card and card:IsVisible()) then return end
+  local o = tip:GetOwner()
+  if ours(o) then return end
+  if faded(o) or covers(tip, card) or covers(tip, card.welcome) then tip:Hide() end
+end
+for _, n in ipairs({ "GameTooltip", "EmbeddedItemTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
+  local tip = _G[n]
+  if tip and tip.HookScript then
+    tip:HookScript("OnShow", function(self) pcall(guardCard, self) end)
+    tip:HookScript("OnUpdate", function(self) pcall(guardCard, self) end)
+  end
 end
 C_Timer.NewTicker(0.25, ns.guard("camp", work))
 
