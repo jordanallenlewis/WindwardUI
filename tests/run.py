@@ -605,6 +605,24 @@ def adapters():
     check(abs(g.SAVED.MainBar[4] - (20 + 25 - 600)) < 1e-6, "adapters: EllesmereUI not given back")
     check(abs(g.OpenMapMinimapDB.x - 2000) < 1e-6 and abs(g.OpenMapMinimapDB.y - 1100) < 1e-6, "adapters: OpenMap Minimap not given back")
     check(next(iter(g.WindwardUIDB.kept.items()), None) is None, "adapters: kept places left over")
+    # the section in EllesmereUI's options: registered once, and every page builds with its widgets
+    L, g, ns = runtime(), None, None
+    g = L.globals()
+    L.execute("""
+      ROWS = {}
+      local function row(_, _, text) ROWS[#ROWS + 1] = text return {}, 30 end
+      EllesmereUI = { Widgets = { SectionHeader = row, Toggle = row, WideButton = row },
+        RegisterPlugin = function(id, spec) PLUGIN = { id = id, spec = spec } return true end }
+    """)
+    ns = load(L)
+    g.fire("ADDON_LOADED", "WindwardUI"); g.fire("PLAYER_LOGIN")
+    spec = g.PLUGIN and g.PLUGIN.spec
+    check(spec and g.PLUGIN.id == "WindwardUI", "plugin: not registered")
+    if spec:
+        m = spec.modules[1]
+        for page in m.pages.values():
+            check(m.buildPage(page, L.table(), -10) > 0, f"plugin: page {page} is empty")
+        check(len(list(g.ROWS.values())) >= 5, "plugin: rows")
 
 
 for part in (package, whole, settings, autopilot, adapters, codes, visible, layers, bus, legible, comfort, solver):

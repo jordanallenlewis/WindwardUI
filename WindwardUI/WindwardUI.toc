@@ -39,5 +39,6 @@ Guard.lua
 Starter.lua
 Changes.lua
 Menu.lua
+Plugin.lua
 Welcome.lua
 Commands.lua
