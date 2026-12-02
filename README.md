@@ -30,6 +30,7 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 - Campfires: a warm light and embers while sitting works, a countdown, a chat that grows for as long as you sit, and the people around one press away
 - The minimap as a plain picture: its frame and buttons only while the mouse is on it (with OpenMap Minimap)
 - How much rested experience there is, in percent, at the XP bar
+- Better Forever XP in the colors of the game's world: a bronze edge on a dark ground, deep blue while rested, violet otherwise
 - The XP bar on the top edge: Better Forever XP's, or EllesmereUI's
 - With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
 - The button to press (the interact key with a keyboard), over whoever or whatever it is for; with a controller also a list of what the buttons do while LB + RB are held
@@ -54,6 +55,23 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 
 From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download the zip from [Releases](https://github.com/jordanallenlewis/WindwardUI/releases) and put the `WindwardUI` folder in `World of Warcraft\_forever_\Interface\AddOns`. No other addon is needed.
 
+## Updates
+
+An addon cannot download anything or change its own files, so a small program does that beside the game: the WindwardUI updater ([`windwardui_updater.py`](updater/windwardui_updater.py), also attached to every release). It needs Python 3 and nothing else, and runs on Windows, macOS, Linux and the Steam Deck.
+
+```
+python windwardui_updater.py --install
+```
+
+That starts it now and with the computer from then on. Every half hour it asks GitHub for the newest release and downloads it. In the game WindwardUI then says, at a quiet moment, that a new version is ready, with one button: **Update now**. The interface reloads, the updater puts the new version in place (the old one is kept in `~/.windwardui/backup`), and it reloads once more into it. With Autopilot on, what the new version adds is turned on too, and said in the chat.
+
+- `/windward updates off`: no more of these cards
+- `/windward autoupdate on`: install new versions without asking; the next reload or login uses them
+- `/windward update`: the card again
+- `python windwardui_updater.py --uninstall`: no longer start with the computer
+
+Without the updater, WindwardUI still learns of a new version from other players' WindwardUI in your guild or group (through addon messages, never the chat), and says so once.
+
 ## Commands
 
 | Command | What it does |
@@ -63,6 +81,7 @@ From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download
 | `/windward use <code>` | Use a layout someone shared |
 | `/windward undo` | Back to your layout from before the code |
 | `/windward margin 40` | Distance from the screen edges, for TVs that cut them off |
+| `/windward update` | Install a new version that is ready |
 | `/windward restore` | Settings from before the last update |
 | `/windward autopilot` | The Autopilot page |
 | `/windward hide` | Hide or show the chat |

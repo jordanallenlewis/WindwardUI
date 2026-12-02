@@ -58,7 +58,8 @@ end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
 local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false,
-  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, rest = false, rested = false, camp = false, bezel = false, room = true, wide = true, comfort = true, camera = false }
+  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, rest = false, rested = false, camp = false, bezel = false, room = true, wide = true, comfort = true, camera = false, xpcolor = false,
+  updates = true, autoupdate = false }
 local LABEL = {
   layout = "arrange the interface for this screen", xptop = "XP bar along the top edge",
   focus = "with a controller, show only the focused quest",
@@ -76,6 +77,9 @@ local LABEL = {
   bezel = "the frame and buttons of the minimap only while the mouse is on it (OpenMap Minimap)",
   chatkey = "with a controller, holding B hides or shows the chat",
   camera = "with a controller, the camera over the shoulder (DynamicCam)",
+  xpcolor = "Better Forever XP in the colors of the game's world: a bronze edge, deep blue while rested, violet otherwise",
+  updates = "say when a new version is ready to install",
+  autoupdate = "with the WindwardUI updater, install new versions by themselves (used from the next reload)",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",
 }
 function ns.on(key)

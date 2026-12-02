@@ -90,3 +90,18 @@ function ns.span(s)
   if s >= 90 then return ("%d min"):format(math.floor(s / 60 + 0.5)) end
   return ("%d s"):format(math.ceil(s))
 end
+
+-- whether version a is newer than version b ("3.10.0" is newer than "3.9.2")
+function ns.newer(a, b)
+  local function nums(v)
+    local t = {}
+    for d in tostring(v or ""):gmatch("%d+") do t[#t + 1] = tonumber(d) end
+    return t
+  end
+  local x, y = nums(a), nums(b)
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end

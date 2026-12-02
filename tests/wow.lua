@@ -127,6 +127,8 @@ function UnitExists() return false end
 function UnitCanAttack() return false end
 function UnitIsDead() return false end
 function IsInGroup() return false end
+function IsInRaid() return false end
+function IsInGuild() return false end
 function IsMacClient() return false end
 function GetCVar() return "0" end
 function SetCVar() end

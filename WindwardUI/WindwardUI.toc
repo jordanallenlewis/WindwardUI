@@ -36,6 +36,7 @@ Map.lua
 Layout.lua
 Focus.lua
 Xp.lua
+XpColor.lua
 Rested.lua
 Windows.lua
 Chat.lua
@@ -51,4 +52,6 @@ Camera.lua
 Changes.lua
 Menu.lua
 Welcome.lua
+Companion.lua
+Update.lua
 Commands.lua

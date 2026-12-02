@@ -1,6 +1,6 @@
 -- /windward
 local _, ns = ...
-local LIVE = { bezel = true, comfort = true, rest = true, rested = true, camp = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true, camera = true } -- at once, no reload
+local LIVE = { bezel = true, comfort = true, rest = true, rested = true, camp = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true, camera = true, updates = true, autoupdate = true } -- at once, no reload
 local PAGES = { home = "home", autopilot = "autopilot", starter = "autopilot", options = "layout", layout = "layout", screens = "screens", elements = "elements", controller = "controller",
   companions = "autopilot", share = "share", fonts = "fonts", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
@@ -43,6 +43,8 @@ SlashCmdList.WINDWARDUI = function(msg)
     if ns.chatHidden() then print("WindwardUI: chat hidden. /windward hide brings it back.") end
   elseif cmd == "weapon" then
     ns.sheathe()
+  elseif cmd == "update" then
+    if ns.updateReady() then ns.updateCard() else print("WindwardUI: " .. (WindwardUI_CompanionData and "this is the newest version." or "no update known. The WindwardUI updater finds them: github.com/jordanallenlewis/WindwardUI#updates")) end
   elseif cmd == "refresh" and ns.applyLayout then
     pcall(ns.applyLayout, "refresh")
   else
@@ -53,6 +55,7 @@ SlashCmdList.WINDWARDUI = function(msg)
     for _, k in ipairs(names) do print(("  /windward %s on|off  (%s) %s"):format(k, ns.on(k) and "on" or "off", ns.OPTION_LABELS[k])) end
     print("  /windward use <code>  use a layout someone shared; /windward undo takes it back")
     print("  /windward refresh  arrange again now")
+    print("  /windward update  install a new version that is ready")
     print("  /windward margin <0-120>  distance from the screen edges, for TVs that cut them off")
   end
 end

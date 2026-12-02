@@ -413,6 +413,8 @@ function IsResting() return WORLD.resting end
 function IsPlayerMoving() return WORLD.moving end
 function IsInGroup() return WORLD.group > 0 end
 function IsInRaid() return false end
+function IsInGuild() return false end
+function IsInRaid() return false end
 function GetNumGroupMembers() return WORLD.group end
 function IsCurrentSpell() return false end
 function SpellIsTargeting() return false end

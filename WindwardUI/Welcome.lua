@@ -88,7 +88,8 @@ function ns.welcome()
 end
 local NEW = { rest = "combat elements fade while you rest in an inn or a city", rested = "rested experience stands at the XP bar",
   bezel = "the minimap's frame and buttons show with the mouse on it",
-  camp = "campfires glow, count down and bring people together" }
+  camp = "campfires glow, count down and bring people together",
+  xpcolor = "the XP bar takes on the colors of the game's world" }
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()

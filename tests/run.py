@@ -716,7 +716,117 @@ def camera():
     check("camera" in [e for e in ns.OPTIONS.keys()] and ns.OPTIONS.camera is False, "camera: on by default")
 
 
-for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver, camera):
+def xpcolor():
+    """Better Forever XP in the game's own colors: its neon blue and violet deeper, its steel bronze, its empty track the dark
+    ground of the game's panels; gold and reputation colors as they are; off out of the box"""
+    L = runtime()
+    g = L.globals()
+    g.WindwardUIDB = L.eval("{ schema = 2, opt = {} }")
+    ns = load(L)
+    import colorsys
+    def tint(c):
+        return tuple(ns.xpTint(*c))
+    def sat(c):
+        return colorsys.rgb_to_hsv(*c)[1]
+    blue, violet, steel, track, gold, green = (0.11, 0.31, 0.90), (0.64, 0.36, 0.77), (0.40, 0.47, 0.58), (0.055, 0.077, 0.12), (0.97, 0.82, 0.37), (0, 0.6, 0.1)
+    b = tint(blue)
+    check(sat(b) < sat(blue) and b[2] > b[0] and b[2] > 0.5, "xp color: rested not a deep blue")
+    v = tint(violet)
+    check(v[0] > v[1] and v[2] > v[1] and sat(v) < sat(violet), "xp color: not rested not a violet")
+    s = tint(steel)
+    check(s[0] > s[1] > s[2], "xp color: steel not bronze")
+    t = tint(track)
+    check(t[0] > t[2] and max(t) < 0.13, "xp color: empty track not a dark warm ground")
+    check(tint(gold) == gold and tint(green) == green, "xp color: quest gold or a reputation color changed")
+    check(ns.OPTIONS.xpcolor is False, "xp color: on out of the box")
+
+
+UPDATE_FILES = None
+
+
+def update():
+    """a new version the updater has ready: one card, once, at a quiet moment; one press saves the wish and reloads; the next
+    load finishes or says what is wrong; silenced with /windward updates off; other players' versions only through addon messages"""
+    def boot(db, companion=None, version=None):
+        L = runtime()
+        g = L.globals()
+        if version:
+            g.VERSION = version
+        L.execute("""
+          RELOADS, SENT, TICKERS = 0, {}, {}
+          C_UI.Reload = function() RELOADS = RELOADS + 1 end
+          C_ChatInfo = { SendAddonMessage = function(p, m, c) SENT[#SENT + 1] = c .. ":" .. m end, RegisterAddonMessagePrefix = function() end }
+          function IsInGuild() return true end
+          function time() return 1000 end
+          local nt = C_Timer.NewTicker
+          C_Timer.NewTicker = function(s, f) TICKERS[#TICKERS + 1] = f; return nt(s, f) end
+        """)
+        g.WindwardUIDB = L.eval(db)
+        if companion:
+            L.execute("WindwardUI_CompanionData = " + companion)
+        ns = load(L, only=UPDATE_FILES)
+        for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",)):
+            g.fire(*e)
+        g.tick()
+        return L, g, ns
+
+    def seconds(L, n):
+        L.execute("for _ = 1, %d do for _, f in ipairs(TICKERS) do f() end end" % n)
+
+    def card(g):
+        c = g.WindwardUIUpdate
+        return c is not None and c.IsShown(c)
+
+    newer = "99.0.0"
+    ready = '{ v = 1, installed = "%s", latest = "%s", ready = true, notes = { "Brighter fires" } }' % (VERSION, newer)
+    # nothing known: no card, and no word
+    L, g, ns = boot("{ schema = 2, opt = {} }")
+    seconds(L, 8)
+    check(not card(g) and ns.updateReady() is None, "update: a card with nothing to install")
+    check(any(s.startswith("GUILD:v=") for s in g.SENT.values()), "update: version not told to the guild by addon message")
+    # ready: the card, once, after a few quiet seconds
+    L, g, ns = boot("{ schema = 2, opt = {} }", ready)
+    seconds(L, 2)
+    check(not card(g), "update: card at once, not at a quiet moment")
+    seconds(L, 6)
+    check(card(g), "update: no card for a ready version")
+    check(newer in g.WindwardUIUpdate.title.GetText(g.WindwardUIUpdate.title), "update: card does not say which version")
+    # one press: the wish saved, one reload
+    g.WindwardUIUpdate.go.Act(g.WindwardUIUpdate.go)
+    check(g.WindwardUIDB.update and g.WindwardUIDB.update.want == newer and g.RELOADS == 1, "update: the button does not save the wish and reload")
+    # silenced
+    L, g, ns = boot("{ schema = 2, opt = { updates = false } }", ready)
+    seconds(L, 10)
+    check(not card(g), "update: card while silenced")
+    g.SlashCmdList.WINDWARDUI("update")
+    check(card(g), "update: /windward update does not show it while silenced")
+    # the reload after the press, before the updater put it in place, then once it has: once more, at most twice
+    want = '{ schema = 2, opt = {}, update = { want = "%s", tries = 0, at = 990 } }' % newer
+    L, g, ns = boot(want, ready.replace('installed = "%s"' % VERSION, 'installed = "%s"' % newer))
+    g.tick()
+    check(g.RELOADS == 1 and g.WindwardUIDB.update.tries == 1, "update: not reloaded once more into the new version")
+    L, g, ns = boot(want.replace("tries = 0", "tries = 2"), ready.replace('installed = "%s"' % VERSION, 'installed = "%s"' % newer))
+    g.tick()
+    check(g.RELOADS == 0, "update: reloads without end")
+    # arrived
+    L, g, ns = boot('{ schema = 2, opt = {}, update = { want = "%s", tries = 1, at = 990 } }' % VERSION)
+    g.tick()
+    check(g.WindwardUIDB.update is None and any("updated to" in s for s in g.CHAT.values()), "update: arrival not said, or the wish kept")
+    # never arrived (no updater): said once, the wish dropped
+    L, g, ns = boot('{ schema = 2, opt = {}, update = { want = "%s", tries = 0, at = 100 } }' % newer)
+    g.tick()
+    check(g.WindwardUIDB.update is None and any("updater running" in s for s in g.CHAT.values()), "update: a lost update not said")
+    # a newer version heard from another player: said once, in this window, never sent anywhere
+    L, g, ns = boot("{ schema = 2, opt = {} }")
+    n = len(g.CHAT)
+    for _ in range(3):
+        g.fire("CHAT_MSG_ADDON", "WindwardUI", "v=" + newer, "GUILD", "Someone")
+    check(len(g.CHAT) == n + 1 and newer in g.CHAT[len(g.CHAT)], "update: a newer version from another player said not once")
+    g.fire("CHAT_MSG_ADDON", "WindwardUI", "v=0.1", "GUILD", "Someone")
+    check(len(g.CHAT) == n + 1, "update: an older version said")
+
+
+for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver, camera, update, xpcolor):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)
