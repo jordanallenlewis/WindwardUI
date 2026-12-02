@@ -142,6 +142,13 @@ function stage.own(f)
   if r then return r.secret and 1 or r.base end
   return ns.alpha(f)
 end
+-- who has a say on a frame, and how much (for the audit and the tests)
+function stage.says(f)
+  local r = recs[f]
+  local out = {}
+  if r then for k, v in pairs(r.votes) do out[k] = v end end
+  return out
+end
 function stage.hidden(f)
   local r = recs[f]
   return r and r.goal < 0.05 or false

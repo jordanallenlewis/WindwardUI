@@ -30,7 +30,8 @@ WARM, NEAR, BENEFIT = 1229739, 1283391, 1229741
 # screens, in the interface's own units (as UIParent has them), and what they are in pixels
 SCREENS = {"ipad 4:3": (1601, 1200, 2732, 2048), "16:9": (2133, 1200, 3840, 2160), "16:10": (1920, 1200, 2560, 1600), "21:9": (2800, 1200, 3440, 1440),
            "32:9": (4267, 1200, 5120, 1440), "phone": (2610, 1200, 2622, 1206), "deck": (1920, 1200, 1280, 800), "small 1366": (1366, 768, 1366, 768),
-           "portrait-ish 5:4": (1500, 1200, 1280, 1024)}
+           "portrait-ish 5:4": (1500, 1200, 1280, 1024),
+           "legion go s": (1365, 853, 1920, 1200)}  # the gamepad interface's own scale on an 8-inch 1920x1200 handheld
 
 
 def check(ok, what):
@@ -530,7 +531,135 @@ def screens():
         G.clean(" device changed")
 
 
-PARTS = [smoke, camp, prompt, rest, screens]
+# ---------------------------------------------------------------------------------------------------------------------
+# Fuzz: a long random session (FUZZ=n runs, 24 by default); afterwards nothing broken, nothing left over, nothing half seen
+# ---------------------------------------------------------------------------------------------------------------------
+OPTIONS = ["layout", "xptop", "focus", "map", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room", "rest", "rested", "camp",
+           "bezel", "wide", "comfort"]
+COMMANDS = ["", "help", "layout", "fonts on", "fonts off", "rest", "comfort off", "comfort on", "margin 40", "margin 0", "restore", "undo", "hide", "hide",
+            "weapon", "refresh", "news", "screens", "rested on", "camp on", "fire", "nonsense"]
+BUTTONS = ["PAD1", "PAD2", "PAD3", "PAD4", "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT", "PADLSHOULDER", "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER"]
+# what a global the addon may make is called
+# what the test itself makes
+TEST_GLOBALS = {"GameMenuFrame", "StaticPopup1", "LootFrame", "ContainerFrame1"}
+GLOBALS_OK = re.compile(r"^(WindwardUI\w*|BINDING_\w+|SLASH_\w+|GetMinimapShape|WindwardUIDB|WindwardUICharDB)$")
+
+
+def fuzz(runs=None, actions=70):
+    runs = runs or int(os.environ.get("FUZZ", "24"))
+    seeds = [int(s) for s in os.environ["FUZZ_SEED"].split(",")] if os.environ.get("FUZZ_SEED") else range(runs)
+    for seed in seeds:
+        rnd = random.Random(seed)
+        screen = rnd.choice(list(SCREENS))
+        pad, eui = rnd.random() < 0.5, rnd.random() < 0.6
+        opts = {k: rnd.random() < 0.6 for k in OPTIONS}
+        name = f"fuzz {seed} {screen} {'pad' if pad else 'kbm'}{' eui' if eui else ''}"
+        G = Game(name, pad, screen, eui=eui, opts=opts)
+        g, ns, L = G.g, G.ns, G.L
+        before = set(g.keys())
+        others = []
+        windows = []
+        for step in range(actions):
+            a = rnd.randrange(14)
+            if os.environ.get("FUZZ_SEED") and VERBOSE:
+                print(f"  {g.NOW:7.2f} step {step} action {a}")
+            try:
+                if a == 0:
+                    k = rnd.choice(OPTIONS)
+                    ns.set(k, rnd.random() < 0.5)
+                elif a == 1:
+                    sit(G, ())
+                elif a == 2:
+                    g.unaura("player", WARM); g.unaura("player", NEAR); g.unaura("player", BENEFIT)
+                    g.WORLD.moving = True
+                elif a == 3:
+                    tok = g.addPlayer(f"P{step}", L.table_from({"range": rnd.choice([3, 8, 15, 30])}))[0]
+                    if rnd.random() < 0.7:
+                        g.aura(tok, NEAR)
+                    others.append(tok)
+                elif a == 4 and others:
+                    g.removeUnit(others.pop(rnd.randrange(len(others))))
+                elif a == 5:
+                    g.combat(not g.COMBAT)
+                elif a == 6:
+                    s = rnd.choice(list(SCREENS))
+                    W, H, pw, ph = SCREENS[s]
+                    g.screen(W, H, pw, ph)
+                    g.fire("DISPLAY_SIZE_CHANGED")
+                elif a == 7:
+                    g.press(rnd.choice(BUTTONS), rnd.choice([None, 0.2, 0.6]))
+                elif a == 8:
+                    tip = g.GameTooltip
+                    if tip.IsShown(tip):
+                        tip.Hide(tip)
+                    else:
+                        tip.SetOwner(tip, rnd.choice([g.UIParent, g.Minimap, g.EllesmereUIPlayerAuraBars_Buffs]), "ANCHOR_NONE")
+                        tip.ClearAllPoints(tip)
+                        tip.SetPoint(tip, "CENTER", g.UIParent, "BOTTOMLEFT", rnd.uniform(0, 1600), rnd.uniform(0, 1200))
+                        tip.Show(tip)
+                elif a == 9:
+                    n = rnd.choice(["GameMenuFrame", "StaticPopup1", "LootFrame", "ContainerFrame1"])
+                    f = g[n] or G.lua(f"local f = CreateFrame('Frame', '{n}', UIParent); f:SetSize(380, 420); f:SetPoint('CENTER'); f:SetFrameStrata('DIALOG'); f:Hide(); return f")
+                    if f.IsShown(f):
+                        f.Hide(f)
+                    else:
+                        f.Show(f)
+                        windows.append(f)
+                elif a == 10:
+                    g.SlashCmdList.WINDWARDUI(rnd.choice(COMMANDS))
+                elif a == 11:
+                    g.WORLD.resting = not g.WORLD.resting
+                    g.fire("PLAYER_UPDATE_RESTING")
+                elif a == 12:
+                    t = rnd.choice(["target", "softinteract", "softenemy"])
+                    g.UNITS[t] = rnd.choice([None, g.UNITS[others[0]] if others else None,
+                                             L.table_from({"name": "Mob", "enemy": True, "range": 4}), L.table_from({"name": "Vendor", "talk": True, "range": 3})])
+                    g.fire("PLAYER_TARGET_CHANGED")
+                elif a == 13:
+                    g.aura("player", 900000 + step, L.table_from({"name": f"Gift {step}", "expirationTime": g.NOW + 600, "duration": 600}))
+                g.WORLD.moving = False if a != 2 else True
+                G.run(rnd.choice([0.05, 0.2, 0.5, 1, 2.5]))
+            except Exception as e:  # an error in the test itself
+                check(False, f"{name}: step {step} action {a}: {e}")
+                break
+        # every part still running
+        for part in ("arranging", "camp", "chat", "rest", "prompt", "room", "stage", "looking", "buttons"):
+            check(not ns.stopped(part), f"{name}: {part} stopped after errors")
+        # nothing the addon is not meant to make
+        made = {k for k in set(g.keys()) - before if isinstance(k, str)}
+        made = {k for k in made if not GLOBALS_OK.match(k) and k not in TEST_GLOBALS and not re.match(r"^NamePlate\d+$", k)}  # plates: the world's
+        check(not made, f"{name}: globals made: {sorted(made)[:8]}")
+        # all off, all over: every frame back as it was, nothing left half seen
+        g.combat(False)
+        G.run(0.5)  # a page asked for at the last step opens 0.2 s later
+        for w in windows + [g.WindwardUIOptions]:
+            if w is not None:
+                w.Hide(w)
+        for k in OPTIONS:
+            if k not in ("layout", "wide", "comfort", "room"):
+                ns.set(k, False)
+        g.unaura("player", WARM); g.unaura("player", NEAR); g.unaura("player", BENEFIT)
+        g.WORLD.resting = False
+        g.UNITS.target = None
+        g.UNITS.softinteract = None
+        tip = g.GameTooltip
+        tip.Hide(tip)
+        g.fire("PLAYER_UPDATE_RESTING")
+        if ns.chatHidden():
+            ns.toggleChat(False)
+        G.run(12)
+        for f in list(g.FRAMES.values()) + [g.HELP_TIP]:
+            if not check(G.alpha(f) > 0.98, f"{name}: {f.GetDebugName(f)} left at {G.alpha(f):.2f} when all is over"):
+                says = {k: v for k, v in ns.stage.says(f).items()}
+                print(f"    says {says}, own {ns.stage.own(f)}, shown {f.IsShown(f)}, windows open {ns.windowsOpen()}, room stopped {ns.stopped('room')}")
+                print("    open:", G.lua("local t = {} for _, n in ipairs(UISpecialFrames or {}) do if _G[n] and _G[n]:IsVisible() then t[#t+1] = n end end for _, n in ipairs(WindwardUI.catalog.WINDOWS) do if _G[n] and _G[n]:IsVisible() then t[#t+1] = n end end return table.concat(t, ',')"))
+        for p in G.problems(allow_pops=("",), allow_popins=("",), allow_covers=("",)):
+            if "'screen now" not in p:  # the fuzz changes screens often: each change is said, rightly
+                check(False, f"{name}: {p}")
+        g.clearWatch()
+
+
+PARTS = [smoke, camp, prompt, rest, screens, fuzz]
 
 
 def main(only=None):

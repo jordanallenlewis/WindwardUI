@@ -173,6 +173,7 @@ local function hideLists()
   if id ~= ns.shownQuest then ns.shownQuest = id; redraw() end
 end
 
+local lastSaid
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED",
   "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do ev:RegisterEvent(e) end
@@ -181,7 +182,8 @@ ev:SetScript("OnEvent", function(_, e)
     for _, t in ipairs({ 0, 0.2, 0.6, 1.5 }) do C_Timer.After(t, redraw) end
     C_Timer.After(4, function()
       redraw()
-      plog(("focus quest %s panel %s"):format(tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(panel:IsShown())))
+      local said = ("focus quest %s panel %s"):format(tostring(C_SuperTrack.GetSuperTrackedQuestID()), tostring(panel:IsShown()))
+      if said ~= lastSaid then lastSaid = said; plog(said) end -- what changed, not every screen change
     end)
   else
     redraw()

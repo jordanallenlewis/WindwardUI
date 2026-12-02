@@ -364,7 +364,7 @@ local arrived, lookedAt, newcomer, since = nil, -99, nil, 0
 -- down (or a reload: the names come one by one) was already there
 local GREET_FOR, GONE, LEFT, FIRST = 20, 3, 30, 4
 local function watchArrivals(sitting, now)
-  if not sitting then arrived, newcomer = nil, nil return end
+  if not sitting then arrived, newcomer, lookedAt = nil, nil, -99 return end
   if now - lookedAt >= 1 then
     lookedAt = now
     local here = people(nil, 40)

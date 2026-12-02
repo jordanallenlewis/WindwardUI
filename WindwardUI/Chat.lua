@@ -34,8 +34,8 @@ local function euiHide(hide)
   end
   return true
 end
--- the game's chat: see-through
-local faded = {}
+-- the game's chat: see-through, through the stage (the one writer of how visible a frame is)
+local plain = false
 local function each(fn)
   for i = 1, NUM_CHAT_WINDOWS or 10 do
     for _, n in ipairs({ "ChatFrame" .. i, "ChatFrame" .. i .. "Tab", "ChatFrame" .. i .. "EditBox" }) do if _G[n] then fn(_G[n]) end end
@@ -45,15 +45,11 @@ local function each(fn)
 end
 local function plainHide(hide)
   if hide then
-    each(function(f)
-      if f:GetAlpha() > 0 then
-        if faded[f] == nil then faded[f] = f:GetAlpha() end
-        f:SetAlpha(0)
-      end
-    end)
-  elseif next(faded) then
-    for f, a in pairs(faded) do f:SetAlpha(a) end
-    faded = {}
+    plain = true
+    each(function(f) ns.stage.vote(f, "chatHidden", 0, ns.stage.OUT) end)
+  elseif plain then
+    plain = false
+    ns.stage.clear("chatHidden", nil, ns.stage.IN)
   end
 end
 -- someone is typing: shown for that long
@@ -81,7 +77,7 @@ function ns.toggleChat(v)
 end
 function WindwardUI_ToggleChat() ns.toggleChat() end
 BINDING_NAME_WINDWARDUI_CHAT = "Hide or show the chat"
-C_Timer.NewTicker(0.2, ns.guard("chat", function() if hiddenNow() or away or kept or next(faded) then apply() end end))
+C_Timer.NewTicker(0.2, ns.guard("chat", function() if hiddenNow() or away or kept or plain then apply() end end))
 
 -------------------------------------------------------------------------------
 -- Weapon

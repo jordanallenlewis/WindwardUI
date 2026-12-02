@@ -1226,9 +1226,11 @@ local function build()
   win:SetScript("OnHide", function() if copyBox then copyBox:Hide() end end)
   win:RegisterEvent("PLAYER_REGEN_DISABLED")
   win:RegisterEvent("DISPLAY_SIZE_CHANGED")
+  win:RegisterEvent("UI_SCALE_CHANGED")
   win:SetScript("OnEvent", function(self, e)
     if e == "PLAYER_REGEN_DISABLED" then self:Hide() return end
-    C_Timer.After(1.5, function() if self:IsShown() then self:Hide(); self:Show() end end)
+    -- another screen: fitted to it at once (the whole screen changes with it), never left past its edges
+    if self:IsShown() then fitWindow() end
   end)
 end
 
