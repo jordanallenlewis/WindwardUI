@@ -384,7 +384,7 @@ def layers():
             n += 1
         elif l.strip().endswith(".lua"):
             layer[l.strip()] = n
-    check(n == 5, f"{n + 1} layers")
+    check(n == 6, f"{n + 1} layers")
     src = {f: re.sub(r"--[^\n]*", "", read(ADDON, f)) for f in LUA}
     where = {}
     for f in LUA:
@@ -571,7 +571,43 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, settings, autopilot, codes, visible, layers, bus, legible, comfort, solver):
+# ---- adapters: a frame of another addon is placed through its own saved position, and given back
+def adapters():
+    L, g, ns = start("adapters")
+    L.execute("""
+      SAVED = {}
+      local bar = CreateFrame("Frame", "EABBar_MainBar", UIParent)
+      bar:SetSize(400, 50); bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 20)
+      local linked = CreateFrame("Frame", "EABBar_Bar2", UIParent)
+      linked:SetSize(400, 50); linked:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 80)
+      EllesmereUI = { _unlockRegisteredElements = {
+          MainBar = { getFrame = function() return bar end, applyPosition = function(k) APPLIED = k end },
+          Bar2 = { getFrame = function() return linked end } },
+        SaveBarPosition = function(k, p, rp, x, y) SAVED[k] = { p, rp, x, y } end,
+        IsUnlockAnchored = function(k) return k == "Bar2" end }
+      OpenMapMinimapDB = { x = 1, y = 1 }
+      local mm = CreateFrame("Frame", "OpenMapMinimapFrame", UIParent)
+      mm:SetSize(200, 200); mm:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 2000, 1100)
+    """)
+    bar, mm = g.EABBar_MainBar, g.OpenMapMinimapFrame
+    check(ns.writeThrough(bar, "BOTTOM", "BOTTOM", 0, 100) is True, "adapters: EllesmereUI did not take it")
+    s = g.SAVED.MainBar
+    check(s and s[1] == "CENTER" and abs(s[3]) < 1e-6 and abs(s[4] - (100 + 25 - 600)) < 1e-6, f"adapters: EllesmereUI center {list(s.values()) if s else s}")
+    check(g.APPLIED == "MainBar", "adapters: EllesmereUI not told to apply")
+    check(ns.writeThrough(g.EABBar_Bar2, "BOTTOM", "BOTTOM", 0, 300) is False and g.SAVED.Bar2 is None, "adapters: an anchored element was written")
+    check(ns.writeThrough(mm, "TOPRIGHT", "TOPRIGHT", -20, -20) is True, "adapters: OpenMap Minimap did not take it")
+    check(abs(g.OpenMapMinimapDB.x - (2133 - 20 - 100)) < 1e-6 and abs(g.OpenMapMinimapDB.y - (1200 - 20 - 100)) < 1e-6, "adapters: OpenMap Minimap position")
+    check(g.WindwardUIDB.kept.EABBar_MainBar[3] == 0 and g.WindwardUIDB.kept.EABBar_MainBar[4] == 20, "adapters: the old place is not kept")
+    g.EllesmereUI._unlockActive = True
+    check(ns.writeThrough(bar, "BOTTOM", "BOTTOM", 0, 200) is False, "adapters: written during Unlock Mode")
+    g.EllesmereUI._unlockActive = None
+    ns.set("layout", False)
+    check(abs(g.SAVED.MainBar[4] - (20 + 25 - 600)) < 1e-6, "adapters: EllesmereUI not given back")
+    check(abs(g.OpenMapMinimapDB.x - 2000) < 1e-6 and abs(g.OpenMapMinimapDB.y - 1100) < 1e-6, "adapters: OpenMap Minimap not given back")
+    check(next(iter(g.WindwardUIDB.kept.items()), None) is None, "adapters: kept places left over")
+
+
+for part in (package, whole, settings, autopilot, adapters, codes, visible, layers, bus, legible, comfort, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

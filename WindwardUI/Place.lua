@@ -65,7 +65,9 @@ local function setPoint(f, ...)
 end
 local function replace(f)
   local p = placed[f]
-  if p and not unlocked() then setPoint(f, p[1], p[2], p[3], p[4], p[5]) end
+  if not p or unlocked() then return end
+  if ns.writerFor(f) then ns.writeThrough(f, p[1], p[3], p[4], p[5]) return end
+  setPoint(f, p[1], p[2], p[3], p[4], p[5])
 end
 -- another addon that puts a frame back each time it is moved: after a while WindwardUI lets go of it
 local fights, lost, clusterMoved, clusterWas, unitMoved = {}, {}, 0, 0, 0
@@ -90,7 +92,15 @@ local function along(f, b, y)
 end
 local function pin(f, ...)
   if lost[f] then return end
+  local was = placed[f]
   placed[f] = { ... }
+  -- another addon's frame: its own saved position is written, once per change, and it is not held
+  if ns.writerFor(f) then
+    local p = placed[f]
+    if was and was[1] == p[1] and was[3] == p[3] and math.abs(was[4] - p[4]) < 0.5 and math.abs(was[5] - p[5]) < 0.5 then return end
+    if not ns.writeThrough(f, p[1], p[3], p[4], p[5]) then placed[f] = nil end
+    return
+  end
   if not hooked[f] then
     hooked[f] = true
     hooksecurefunc(f, "SetPoint", function(self)
@@ -160,6 +170,9 @@ local function capture()
       if f:IsForbidden() or base[f] or f:GetNumPoints() ~= 1 then return end
       local a, rel, rp, x, y = f:GetPoint(1)
       if rel ~= UIParent then return end
+      -- written through its addon before: its home is where the addon had it
+      local k = ns.keptPoint(f)
+      if k then a, rp, x, y = k[1], k[2], k[3], k[4] end
       local p, kind, hops = f, nil, 0
       while p and p ~= UIParent and hops < 4 do
         local n = p:GetName()
@@ -848,3 +861,5 @@ C_Timer.NewTicker(1, ns.guard("thin", thin))
 ns.hear("comfort", function() C_Timer.After(0.5, function() ns.applyLayout("size") end) end)
 ns.hear("scaling", release)
 ns.hear("screen", function() replay(true) end)
+-- arranging turned off: what was written through other addons goes back to where they had it
+ns.hear("set", function(k, v) if k == "layout" and v == false then ns.giveBack() end end)

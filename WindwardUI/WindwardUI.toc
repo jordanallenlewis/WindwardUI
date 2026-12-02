@@ -21,6 +21,8 @@ Theme.lua
 # policy
 Comfort.lua
 Solve.lua
+# adapters
+Adapters.lua
 # effect
 Stage.lua
 Sense.lua
