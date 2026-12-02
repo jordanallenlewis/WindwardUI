@@ -329,6 +329,12 @@ local function fireFrames()
       for _, n in ipairs(g.names or {}) do add(_G[n]) end
       for _, l in ipairs(g.like or {}) do like[#like + 1] = l end
     end
+    for _, n in ipairs(cat.ALERTS) do add(_G[n]) end
+    for _, l in ipairs(cat.ALERTS_LIKE) do like[#like + 1] = l end
+    -- help tips have no names: the ones up now
+    if HelpTip and HelpTip.framePool and HelpTip.framePool.EnumerateActive then
+      for tip in HelpTip.framePool:EnumerateActive() do add(tip) end
+    end
     add(_G.SuperTrackedFrame)
     add(_G.Minimap) -- what other addons pin to the minimap
     if ns.wayFrame then add(ns.wayFrame("arrow", true)) end

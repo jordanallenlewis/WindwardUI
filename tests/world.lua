@@ -580,7 +580,19 @@ FRAMES = {
   frame("ObjectiveTrackerFrame", 260, 400, "RIGHT", -30, 0),
   frame("MicroMenuContainer", 300, 36, "BOTTOMRIGHT", -20, 20),
   frame("EllesmereEAB_XPBar", 600, 10, "TOP", 0, 0),
+  frame("TalentMicroButtonAlert", 220, 60, "BOTTOMRIGHT", -40, 70),
 }
+-- the game's help tips: frames from a pool, without names
+do
+  local tip = object("Frame", nil, UIParent)
+  tip._w, tip._h = 240, 70
+  tip._points = { { "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 120 } }
+  HELP_TIP = tip
+  HelpTip = { framePool = { EnumerateActive = function()
+    local done = false
+    return function() if done or not tip:IsShown() then return nil end done = true return tip end
+  end } }
+end
 ChatFrame1EditBox = object("EditBox", "ChatFrame1EditBox", UIParent)
 ChatFrame1EditBox._w, ChatFrame1EditBox._h = 430, 26
 ChatFrame1EditBox._points = { { "TOPLEFT", ChatFrame1, "BOTTOMLEFT", 0, -4 }, { "TOPRIGHT", ChatFrame1, "BOTTOMRIGHT", 0, -4 } }

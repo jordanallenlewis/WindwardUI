@@ -207,7 +207,8 @@ def one_fire(screen, pad, eui):
     check(inside(r, [0, 0, W, H]), f"{name}: card off the screen {r}")
     check(names(G) == ["Ana", "Bram", "Cole"], f"{name}: people on the card {names(G)}")
     # everything but the chat and the card has gone
-    for n in ("EllesmereUIPlayerAuraBars_Buffs", "Minimap", "GamepadMainActionBarFrame", "EllesmereUIUnitFrames_Player", "ObjectiveTrackerFrame"):
+    for n in ("EllesmereUIPlayerAuraBars_Buffs", "Minimap", "GamepadMainActionBarFrame", "EllesmereUIUnitFrames_Player", "ObjectiveTrackerFrame",
+              "MicroMenuContainer", "TalentMicroButtonAlert", "HELP_TIP"):
         check(G.alpha(g[n]) < 0.05, f"{name}: {n} still there by the fire ({G.alpha(g[n]):.2f})")
     check(G.alpha(g.ChatFrame1) > 0.9, f"{name}: the chat faded by the fire")
     chat = G.rect(g.ChatFrame1)
@@ -271,7 +272,7 @@ def one_fire(screen, pad, eui):
     g.WORLD.moving = False
     G.run(8)
     check(not card.IsVisible(card) or G.alpha(card) < 0.05, f"{name}: the card stays after standing up")
-    for n in ("EllesmereUIPlayerAuraBars_Buffs", "Minimap", "GamepadMainActionBarFrame", "ObjectiveTrackerFrame"):
+    for n in ("EllesmereUIPlayerAuraBars_Buffs", "Minimap", "GamepadMainActionBarFrame", "ObjectiveTrackerFrame", "TalentMicroButtonAlert", "HELP_TIP"):
         check(G.alpha(g[n]) > 0.95, f"{name}: {n} not back after standing up ({G.alpha(g[n]):.2f})")
     now = G.rect(g.ChatFrame1)
     check(all(abs(a - b) <= 1 for a, b in zip(now, chat0)), f"{name}: the chat not back where it was {chat0} -> {now}")

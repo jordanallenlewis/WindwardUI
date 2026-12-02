@@ -29,6 +29,10 @@ cat.ALSO = { "WindwardUIFocus", "WindwardUIRested", "ObjectiveTrackerFrame", "El
   "EllesmereUIUnitFrames_Pet", "MinimapCluster", "PlayerFrame", "TargetFrame", "PetFrame", "MainActionBar", "MainMenuBar", "MultiBarBottomLeft",
   "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "StanceBar", "MicroMenuContainer", "BagsBar", "MainStatusTrackingBarContainer",
   "CompactRaidFrameContainer", "PartyFrame" }
+-- the game's pointers at a button ("You have unspent Talent points"): they go with what they point at
+cat.ALERTS = { "TalentMicroButtonAlert", "CharacterMicroButtonAlert", "SpellbookMicroButtonAlert", "CollectionsMicroButtonAlert",
+  "LFDMicroButtonAlert", "EJMicroButtonAlert", "GuildMicroButtonAlert", "StoreMicroButtonAlert", "MainMenuMicroButtonAlert" }
+cat.ALERTS_LIKE = { "MicroButtonAlert$" }
 cat.ALSO_LIKE = { "^EllesmereEAB_", "^EABBar_", "^ERB_", "^ECME_CDMBar_", "^EllesmereUIResourceBarsFrame$", "^EllesmereUIDMFrame%d" }
 -- come for a moment, or are asked for: these may stay under a window
 cat.STAY = { tip = true, rolls = true, alerts = true, errors = true, chat = true }
