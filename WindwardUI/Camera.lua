@@ -7,6 +7,8 @@ if not CreateFrame then return end
 local NAME = "WindwardUI: controller"
 -- to the side by zoom: over the shoulder up close, back to the middle further out, so the character stays in view
 local CURVE = { { zoom = 0, value = 1.2 }, { zoom = 6, value = 1.2 }, { zoom = 15, value = 0 }, { zoom = 39, value = 0 } }
+-- how far away it starts: a third closer than the Gamepad UI's own (about 6); the stick still zooms from there
+local ZOOM = 4
 
 local function ours(dc)
   for id, s in pairs(dc.db.profile.situations) do
@@ -34,6 +36,8 @@ local function apply()
     ss.cvars.test_cameraOverShoulder = CURVE[1].value
     ss.cvarsZoomBased = type(ss.cvarsZoomBased) == "table" and ss.cvarsZoomBased or {}
     ss.cvarsZoomBased.test_cameraOverShoulder = { enabled = true, points = copy(CURVE) }
+    s.viewZoom = { enabled = true, viewZoomType = "zoom", zoomType = "set", zoomValue = ZOOM, zoomTimeIsMax = false }
+    s.transitionTime = { timeToEnter = 0.5, timeToExit = 0.5 }
     if dc.UpdateSituation then dc:UpdateSituation(id) end
     if dc.EvaluateSituations then dc:EvaluateSituations() end
   elseif id and dc.DeleteCustomSituation then
