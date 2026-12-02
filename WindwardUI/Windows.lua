@@ -1,57 +1,16 @@
--- With a controller: the game's own shop, bank, mail, trainer and bag windows larger, and a bag addon made for the
--- controller switched on for as long as the controller interface is. Off until turned on.
---
--- Only the scale of a window is set, never a field or a script of it: the game's controller navigation stays its own.
+-- With a controller, a bag addon made for it, switched on for as long as the controller interface is. And whether a
+-- window is open, for whoever asks.
 local _, ns = ...
 local livePad = ns.livePad
-local LIST = { "MerchantFrame", "BankFrame", "MailFrame", "ClassTrainerFrame", "TradeFrame", "GuildBankFrame", "ItemTextFrame", "GossipFrame",
-  "StableFrame", "AuctionFrame", "AuctionHouseFrame", "CharacterFrame", "ContainerFrameCombinedBags" }
-local MOST = 1.5
-local was = {} -- by name: the scale a window had, and the one it was given
-
--- how large: up to MOST, never past 80% of the screen's height or half its width
-function ns.windowScale(w, h, sw, sh)
-  if not (w and h) or w < 50 or h < 50 then return 1 end
-  return math.max(1, math.min(MOST, sh * 0.80 / h, sw * 0.5 / w))
+local function shown(f) return type(f) == "table" and f.IsVisible and not (f.IsForbidden and f:IsForbidden()) and f:IsVisible() end
+function ns.windowsOpen()
+  local m = GamepadMode and GamepadMode.FrameControlsManager
+  if m and m.shownFrames and #m.shownFrames > 0 then return true end
+  for n in pairs(UIPanelWindows or {}) do if shown(_G[n]) then return true end end
+  for _, n in ipairs(ns.catalog.WINDOWS) do if shown(_G[n]) then return true end end
+  return false
 end
--- what an item says, while a window is open
-local tip
-local function tips(on)
-  local f, m = GameTooltip, GamepadMode and GamepadMode.FrameControlsManager
-  if not f then return end
-  on = on and m and m.shownFrames and #m.shownFrames > 0
-  if on and not tip then
-    tip = f:GetScale()
-    f:SetScale(tip * 1.3)
-  elseif not on and tip then
-    f:SetScale(tip)
-    tip = nil
-  end
-end
-local function fit()
-  if InCombatLockdown() then return end
-  local on = livePad() and ns.on("windows")
-  tips(on)
-  for _, name in ipairs(LIST) do
-    local f = _G[name]
-    if type(f) == "table" and f.GetScale and f:IsShown() and f:GetParent() == UIParent then
-      local now, w = f:GetScale(), was[name]
-      if on then
-        if not w or math.abs(now - w.gave) > 0.01 then w = { had = now }; was[name] = w end
-        local s = w.had * ns.windowScale(f:GetWidth() * w.had, f:GetHeight() * w.had, UIParent:GetWidth(), UIParent:GetHeight())
-        if math.abs(now - s) > 0.01 then
-          f:SetScale(s)
-          f:SetClampedToScreen(true)
-        end
-        w.gave = s
-      elseif w then
-        if math.abs(now - w.gave) < 0.01 then f:SetScale(w.had) end
-        was[name] = nil
-      end
-    end
-  end
-end
-C_Timer.NewTicker(0.2, ns.guard("windows", function() if ns.on("windows") or next(was) or tip then fit() end end))
+ns.answer("windowsOpen", ns.windowsOpen)
 
 -- Addons for one kind of interface: on with it, off without it. They load with the interface, so the state is set as the
 -- game saves, for the interface that comes next.

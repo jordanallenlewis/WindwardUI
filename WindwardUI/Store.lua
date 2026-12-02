@@ -16,7 +16,7 @@ local MIGRATE = {
   [2] = function(db)
     db.last = nil
     db.opt = db.opt or {}
-    for _, k in ipairs({ "xptop", "focus", "map" }) do if db.opt[k] == nil then db.opt[k] = true end end
+    for _, k in ipairs({ "map" }) do if db.opt[k] == nil then db.opt[k] = true end end
   end,
 }
 

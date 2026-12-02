@@ -289,14 +289,8 @@ local function pageLayout()
   end, 56)
   label(p, "Everything else")
   local w = (CW - 12) / 2
-  for i, e in ipairs({ { "xptop", "XP bar on the top edge", "Better Forever XP's, or EllesmereUI's." },
-    { "comfort", "Sizes for your eyes", "With Autopilot: letters large enough for how far away this screen is." },
-    { "rested", "Rested experience", "In percent of a level, at the XP bar." },
-    { "camp", "Campfires", "A warm light while a fire works, a countdown, a larger chat and the people around it." },
-    { "bezel", "Plain minimap", "Its frame and buttons only while the mouse is on it. With OpenMap Minimap." },
-    { "rest", "Rest in inns and cities", "Buffs and what is for a fight fade away while nothing is going on." },
-    { "wide", "Very wide screens: near the middle", "Nothing in the far corners of a 32:9 screen." },
-    { "room", "Make room for windows", "What an open window would cover steps out of sight until it closes." } }) do
+  for i, e in ipairs({ { "comfort", "Sizes for your eyes", "With Autopilot: letters large enough for how far away this screen is." },
+    { "wide", "Very wide screens: near the middle", "Nothing in the far corners of a 32:9 screen." } }) do
     local r = opt(p, e[1], e[2], nil, true, 42, i % 2 == 1 and 0 or w + 12, w)
     r.half = i % 2 == 1 and 1 or 2
     local function tip(on)
@@ -448,17 +442,11 @@ end
 local function pagePad()
   local p = newPage("Controller", "controller", "Extras, off until you turn them on.")
   local RH = 54
-  opt(p, "focus", "Only the focused quest", "In the game's controller interface. The quest list is hidden; the focused quest stays on the right.", nil, RH)
   opt(p, "map", "Map button opens the full map", "With a cursor. Press again to close it.", nil, RH)
-  opt(p, "route", "Shortest Path's route on OpenMap's full map", "Needs both addons.", true, RH)
-  opt(p, "prompt", "Show the button to press", "X, or the interact key, over whoever it is for; what LB + RB does while held.", true, RH)
-  opt(p, "windows", "Larger shop, bank and bag windows", "The game's own windows, easier to read and reach.", true, RH)
   local bags = ns.padBags()
   local r = toggle(p, "Baganator's bags, with the controller only", bags and "On with the controller interface, off with the keyboard." or "Not installed. It is on CurseForge: Baganator.",
     function() return bags and ns.on("padbags") end, function(v) if bags then ns.setPadBags(v); markDirty() end end, nil, nil, RH)
   if not bags then r.title:SetTextColor(unpack(C.dim)) end
-  opt(p, "sheathe", "Hold X to sheathe or draw the weapon", "Out of combat. X keeps its use when pressed.", true, RH)
-  opt(p, "chatkey", "Hold B to hide or show the chat", "B keeps its use when pressed. With a keyboard: /windward hide, or a key of your choice.", true, RH)
   opt(p, "autopad", "Follow the device in use", "A controller button, or W A S D, switches. Reloads, never in combat.", nil, RH)
 end
 
@@ -548,117 +536,6 @@ local function choice(page, title, list, get, set)
   return r
 end
 
-local COLORS = { false, { 1, 1, 1 }, { 1, 0.82, 0 }, { 1, 0.788, 0.29 }, { 0.486, 0.949, 0.604 }, { 0.35, 0.8, 1 }, { 0.75, 0.6, 1 }, { 1, 0.45, 0.6 },
-  { 1, 0.35, 0.3 }, { 0.65, 0.65, 0.65 }, { 0.1, 0.1, 0.1 } }
-local function pageFonts()
-  local p = newPage("Fonts", "fonts", "The game's own text, group by group.")
-  local group = "interface"
-  local function apply(needsReload)
-    if ns.on("fonts") then ns.applyFonts() end
-    if needsReload then markDirty() end
-  end
-  toggle(p, "Use my fonts", "Off puts every group back to the game's own.", function() return ns.on("fonts") end, function(v)
-    ns.set("fonts", v)
-    ns.applyFonts()
-  end)
-  local function groups()
-    local t = {}
-    for _, g in ipairs(ns.FONT_GROUPS) do t[#t + 1] = { g[2], value = g[1] } end
-    table.sort(t, function(a, b) return a[1] < b[1] end)
-    return t
-  end
-  local files
-  local function list()
-    if not files then
-      files = {}
-      for _, f in ipairs(ns.fontList()) do files[#files + 1] = { f[1], value = f[2], file = f[2] } end
-    end
-    return files
-  end
-  local function engineText() return group == "names" or group == "plates" or group == "combat" end
-  choice(p, "Text", groups, function() return group end, function(v) group = v end)
-  choice(p, "Typeface", list, function() return ns.fontSet(group).file end, function(v) ns.setFont(group, "file", v); apply(engineText()) end)
-  local sr = slider(p, "Size", "", 60, 180, 5, "%", function() return ns.fontSet(group).size or 100 end, function(v)
-    ns.setFont(group, "size", v ~= 100 and v or nil)
-    apply()
-    if p.show then p.show() end
-  end, FH)
-  choice(p, "Outline", function()
-    return { { "As in the game" }, { "None", value = "" }, { "Thin", value = "OUTLINE" }, { "Thick", value = "THICKOUTLINE" } }
-  end, function() return ns.fontSet(group).flags end, function(v) ns.setFont(group, "flags", v); apply() end)
-  -- color: a few to step through, or any from the game's color wheel
-  local cr = row(p, FH, "Color")
-  local dots = {}
-  local function same(a, b) return a and b and math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) < 0.02 end
-  local function set(c) ns.setFont(group, "color", c and { c[1], c[2], c[3] } or nil); apply(); p.onShow() end
-  local any = button(cr, "Any", 62, nil, function()
-    local c = ns.fontSet(group).color or { 1, 1, 1 }
-    if not (ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow) then return end
-    local before = ns.fontSet(group).color
-    ColorPickerFrame:SetupColorPickerAndShow({ r = c[1], g = c[2], b = c[3],
-      swatchFunc = function() local r, g, b = ColorPickerFrame:GetColorRGB(); set({ r, g, b }) end, cancelFunc = function() set(before) end })
-    ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-  end)
-  any:SetPoint("RIGHT", -10, 0)
-  for i = #COLORS, 1, -1 do
-    local b = CreateFrame("Button", nil, cr)
-    b:SetSize(26, 26)
-    b:SetPoint("RIGHT", any, "LEFT", -8 - (#COLORS - i) * 31, 0)
-    local ring = art(b, "knob", "BACKGROUND")
-    ring:SetAllPoints()
-    local dot = art(b, "knob", "ARTWORK")
-    dot:SetPoint("TOPLEFT", 3, -3); dot:SetPoint("BOTTOMRIGHT", -3, 3)
-    tint(dot, COLORS[i] or C.card)
-    if not COLORS[i] then
-      local fs = text(b, 13, C.dim, "x", true)
-      fs:SetPoint("CENTER", 0, 1)
-    end
-    b.ring = ring
-    b:SetScript("OnClick", function() set(COLORS[i]) end)
-    dots[i] = b
-  end
-  local function colorAt()
-    local c = ns.fontSet(group).color
-    if not c then return 1 end
-    for i, x in ipairs(COLORS) do if x and same(x, c) then return i end end
-  end
-  function cr:Step(d) set(COLORS[((colorAt() or 1) - 1 + d) % #COLORS + 1]) end
-  function cr:Act() self:Step(1) end
-  p.y = p.y + FH + 8
-  -- how it looks
-  local f = card(p, CW, 86)
-  f:SetPoint("TOPLEFT", 0, -p.y)
-  local sample = text(f, 18, C.text)
-  sample:SetPoint("LEFT", 20, 10); sample:SetPoint("RIGHT", -190, 10)
-  sample:SetWordWrap(false)
-  local note = text(f, 12, C.dim)
-  note:SetPoint("BOTTOMLEFT", 20, 12)
-  local back = button(f, "Reset this text", 150, nil, function()
-    if WindwardUIDB.fonts then WindwardUIDB.fonts[group] = nil end
-    apply(engineText())
-    p.onShow()
-  end)
-  back:SetPoint("RIGHT", -18, 0)
-  p.rows[#p.rows + 1] = back
-  function p.show()
-    local s = ns.fontSet(group)
-    if not sample:SetFont(s.file or STANDARD_TEXT_FONT, math.min(30, 18 * (s.size or 100) / 100), s.flags or "") then
-      sample:SetFont(STANDARD_TEXT_FONT, 18, "")
-    end
-    sample:SetText("The wind fills every sail 0123")
-    sample:SetTextColor(unpack(s.color or C.text))
-    note:SetText(engineText() and "The typeface here takes effect after a reload or at the next login." or "Text with a color of its own, like item quality, keeps it.")
-    local at = colorAt()
-    for i, b in ipairs(dots) do tint(b.ring, i == at and C.leaf or C.off) end
-  end
-  p.onShow = function()
-    for _, r in ipairs(p.rows) do if r.Refresh then r:Refresh() end end
-    p.show()
-  end
-  sr.page = p
-end
-
--- a layout as one line of text
 local function field(p, y)
   local e = CreateFrame("EditBox", nil, p)
   e:SetSize(CW - 200, 44)
@@ -1172,7 +1049,7 @@ local function build()
   later:SetPoint("RIGHT", -157, 0)
   bar:Hide()
 
-  pageHome(); pageStarter(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageFonts(); pageShare(); pageNews(); pageAbout()
+  pageHome(); pageStarter(); pageLayout(); pageScreens(); pageElements(); pagePad(); pageShare(); pageNews(); pageAbout()
   win.tabs = {}
   local at = 0
   for i, p in ipairs(pages) do

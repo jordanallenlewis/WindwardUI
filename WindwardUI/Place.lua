@@ -370,7 +370,7 @@ local lastN = {}
 local function auraShown(k)
   local bar = frameOf(k, true)
   local z = bar and size(bar)
-  if not z or not bar:IsVisible() or ns.ask("restAway", k) then return 0 end
+  if not z or not bar:IsVisible() then return 0 end
   if not (bar:GetName() or ""):find("^EllesmereUI") then return z[2] end -- the game's own: as large as what it holds
   local n = 0
   local ok = pcall(function()
@@ -444,7 +444,7 @@ local function mmFit(f, q)
   local now = f:GetScale()
   local own = mmGave and math.abs(now - mmGave.gave) < 0.001 and mmGave.own or now
   local k = 1
-  if q and not ns.on("bezel") then
+  if q then
     local _, qb, _, qh = rect(q)
     local _, _, _, h = rect(f)
     if qb and h then k = math.max(0.7, math.min(1, (UIParent:GetHeight() - (qb + qh) - ns.margin() - 4 * ns.unit()) / (h * own / now))) end
@@ -473,42 +473,27 @@ local function measure(dense)
       elseif k ~= "ring" and k ~= "alerts" and k ~= "mm" then s[k] = ownSize(f) end
     end
   end
-  local big = ns.ask("chatBig") -- people are together
-  if big and s.chat then s.chat = { s.chat[1] * big[1], s.chat[2] * big[2] } end
   s.chatPad, s.shown = ns.chatPad(), { buffs = auraShown("buffs"), debuffs = auraShown("debuffs") }
   if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then s.chatAt = { rect(_G.ChatFrame1) } end
   local ring = frameOf("ring")
   if ring and ring:IsVisible() then s.ring = ringShape(ring) end
-  local xp, rep = _G.EllesmereEAB_XPBar, _G.EllesmereEAB_RepBar
-  if ns.on("xptop") then
-    xp = ns.ask("xpBar")
-    s.xp = xp and size(xp) or nil
-    s.xpInset = ns.ask("xpInset", xp) or 0
-    s.rep = rep and rep:IsShown() and size(rep) or nil
-  end
   local mm = _G.OpenMapMinimapFrame
   if not (mm and mm:IsVisible()) then mm = _G.MinimapCluster end
   if not (mm and mm:IsVisible() and (mm:GetLeft() or 0) > 0) then mm = _G.Minimap end
   if mm and mm:IsVisible() and (placed[mm] or (mm:GetLeft() or 0) > UIParent:GetWidth() / 2) then
     local q = _G.ObjectiveTrackerFrame
-    mmFit(mm, q and not (pad and ns.on("focus")) and q:IsVisible() and (q:GetLeft() or 0) > UIParent:GetWidth() / 2 and q or nil)
+    mmFit(mm, q and q:IsVisible() and (q:GetLeft() or 0) > UIParent:GetWidth() / 2 and q or nil)
     s.mm = { rect(mm) }
     s.mmMove = mm == frameOf("mm") and not lost[mm] or nil
-    local ml, mb, mw, mh
-    if s.mmMove and ns.on("bezel") and _G.Minimap and _G.Minimap:IsVisible() then ml, mb, mw, mh = rect(_G.Minimap) end
-    if ml then s.mmInset = math.max(0, math.min(s.mm[4] * 0.17, s.mm[2] + s.mm[4] - mb - mh)) end
   end
   s.auraMiddle = ns.canCentreAuras() or nil
   s.wide = ns.on("wide") or nil
   local d = ns.thisDevice()
   if d.corner > 0 then s.side = UIParent:GetHeight() * d.corner end
-  s.rested, s.restedAt = ns.ask("restedSize")
   -- the quest column under the minimap: the list (keyboard) or the focused quest (controller)
   local W = UIParent:GetWidth()
   local q = _G.ObjectiveTrackerFrame
-  if pad and ns.on("focus") then
-    s.quest, s.questUnder = { ns.ask("focusSize") }, true
-  elseif q and q:IsVisible() and (q:GetLeft() or 0) > W / 2 then
+  if q and q:IsVisible() and (q:GetLeft() or 0) > W / 2 then
     s.quest = { rect(q) }
   end
   -- all five boss frames stack under the first
@@ -534,13 +519,9 @@ local function measure(dense)
   if cl then s.cluster = { cl, cb, cr - cl, ct - cb } end
   -- while a window has things out of sight, what was there before it opened counts
   local here = ("%.0f %.0f %s"):format(W, UIParent:GetHeight(), tostring(pad))
-  if ns.ask("madeRoom") and obsBefore and obsBefore.here == here then
-    s.obs = obsBefore
-  else
-    s.obs = obstacles(mine)
-    s.obs.here = here
-    obsBefore = s.obs
-  end
+  s.obs = obstacles(mine)
+  s.obs.here = here
+  obsBefore = s.obs
   s.obs = { unpack(s.obs) }
   for _, o in ipairs(islands(W, UIParent:GetHeight(), d)) do s.obs[#s.obs + 1] = o end
   thinned(s, dense or ns.thin())
@@ -658,7 +639,6 @@ local function apply(why)
   ns.lastOut = out
   ns.ringAt = s.ring and { W / 2 - s.ring.half, out.ring[2] + s.ring.low, W / 2 + s.ring.half, out.ring[2] + s.ring.high } or nil
   ns.hung = out.bars and { bars = out.bars, from = out.barsFrom, gap = 6 * ns.unit(H) } or nil
-  ns.emit("arranged")
   remember(W, H, out, from or ns.ENGINE)
   ns.keptLayout = from
   local rep = {}
@@ -800,8 +780,7 @@ local function signature()
   end
   for _, n in ipairs({ "EllesmereEAB_XPBar", "EllesmereEAB_RepBar", "BetterForeverXPBar" }) do t[#t + 1] = _G[n] and _G[n]:IsShown() and "x" or "-" end
   local q, m = _G.ObjectiveTrackerFrame, _G.OpenMapMinimapFrame
-  if livePad() and ns.on("focus") then add(ns.ask("focusSize"))
-  elseif q and q:IsVisible() then add(rect(q)) end
+  if q and q:IsVisible() then add(rect(q)) end
   if not (m and m:IsVisible()) and _G.MinimapCluster then add(rect(_G.MinimapCluster)) end
   return table.concat(t, ",")
 end
@@ -850,7 +829,6 @@ end)
 ns.answer("fitsAt", ns.fitsAt)
 ns.answer("ready", function() return done ~= nil and GetTime() > settle end)
 ns.answer("placedByHand", ns.placedByHand)
-ns.answer("ringAt", function() return ns.ringAt end)
 -- out of sight where the screen is small for the distance
 local function thin()
   local d, keep = ns.on("layout") and ns.thin() or 1, {}
@@ -868,7 +846,5 @@ local function thin()
 end
 C_Timer.NewTicker(1, ns.guard("thin", thin))
 ns.hear("comfort", function() C_Timer.After(0.5, function() ns.applyLayout("size") end) end)
-ns.hear("chatSize", function() if done then C_Timer.After(0.8, function() ns.applyLayout("changed") end) end end)
 ns.hear("scaling", release)
 ns.hear("screen", function() replay(true) end)
-ns.hear("restedChanged", function() if done then C_Timer.After(0.2, function() ns.applyLayout("changed") end) end end)

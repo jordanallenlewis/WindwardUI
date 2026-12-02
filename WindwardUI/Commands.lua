@@ -1,8 +1,8 @@
 -- /windward
 local _, ns = ...
-local LIVE = { bezel = true, comfort = true, rest = true, rested = true, camp = true, focus = true, prompt = true, room = true, sheathe = true, chatkey = true } -- at once, no reload
+local LIVE = { comfort = true } -- at once, no reload
 local PAGES = { home = "home", autopilot = "autopilot", starter = "autopilot", options = "layout", layout = "layout", screens = "screens", elements = "elements", controller = "controller",
-  companions = "autopilot", share = "share", fonts = "fonts", news = "what's new", about = "about" }
+  companions = "autopilot", share = "share", news = "what's new", about = "about" }
 SLASH_WINDWARDUI1, SLASH_WINDWARDUI2 = "/windward", "/wui"
 SlashCmdList.WINDWARDUI = function(msg)
   if msg:match("^%s*$") and ns.ToggleMenu then C_Timer.After(0.2, function() ns.ToggleMenu() end) return end
@@ -14,8 +14,6 @@ SlashCmdList.WINDWARDUI = function(msg)
     if arg == "on" then v = true elseif arg == "off" then v = false else v = not ns.on(cmd) end
     ns.set(cmd, v)
     print(("WindwardUI: %s: %s.%s"):format(ns.OPTION_LABELS[cmd], v and "on" or "off", LIVE[cmd] and "" or " Type /reload to apply."))
-  elseif cmd == "fire" and ns.campTest then
-    ns.campTest()
   elseif cmd == "welcome" and ns.welcome then
     C_Timer.After(0.2, ns.welcome)
   elseif cmd == "margin" and tonumber(arg) then
@@ -38,11 +36,6 @@ SlashCmdList.WINDWARDUI = function(msg)
   elseif cmd == "undo" then
     print(ns.undoCode() and "WindwardUI: your layout from before is back." or "WindwardUI: nothing to take back.")
     ns.applyLayout("share")
-  elseif cmd == "hide" then
-    ns.toggleChat()
-    if ns.chatHidden() then print("WindwardUI: chat hidden. /windward hide brings it back.") end
-  elseif cmd == "weapon" then
-    ns.sheathe()
   elseif cmd == "refresh" and ns.applyLayout then
     pcall(ns.applyLayout, "refresh")
   else

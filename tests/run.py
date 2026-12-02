@@ -74,7 +74,7 @@ def start(name, db=None, pad=False):
     for e in (("ADDON_LOADED", "WindwardUI"), ("PLAYER_LOGIN",), ("PLAYER_ENTERING_WORLD",)):
         g.fire(*e)
     g.tick()
-    for page in ("home", "autopilot", "layout", "screens", "elements", "controller", "fonts", "share", "what's new", "about"):
+    for page in ("home", "autopilot", "layout", "screens", "elements", "controller", "share", "what's new", "about"):
         ns.ToggleMenu(page)
         g.tick()
     for e in ("DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED"):
@@ -90,12 +90,12 @@ def start(name, db=None, pad=False):
 def whole():
     for pad in (False, True):
         L, g, ns = start(f"new install, pad {pad}", pad=pad)
-        for k in ("xptop", "focus", "map", "autopad", "fonts", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "rest", "rested", "camp", "bezel"):
+        for k in ("map", "autopad", "padbags"):
             check(ns.on(k) is False, f"{k} is on in a new install")
         check(ns.on("layout") is True, "arranging is off in a new install")
     L, g, ns = start("commands")
-    for c in ("", "help", "layout", "layout on", "fonts on", "fonts off", "rest", "comfort off", "comfort on", "fire", "welcome", "margin 40", "margin x", "restore", "use", "use WUI1-x",
-              "undo", "hide", "hide", "weapon", "refresh", "nonsense", "  ", "news", "screens", "rested on", "camp on"):
+    for c in ("", "help", "layout", "layout on", "comfort off", "comfort on", "welcome", "margin 40", "margin x", "restore", "use", "use WUI1-x",
+              "undo", "refresh", "nonsense", "  ", "news", "screens", "map on", "fonts on", "camp on"):
         g.SlashCmdList.WINDWARDUI(c)
         g.tick()
     check(ns.on("layout") is True, "/windward layout turned arranging off")
@@ -132,22 +132,13 @@ ODD = {
 }
 
 
-def fonts():
-    L, g, ns = start("fonts", "{ schema = 2, opt = { fonts = true }, fonts = { chat = { file = 'x', size = 1e9, color = { 'a', 2 }, flags = 'EVIL' }, quest = 5 } }")
-    f = ns.fontSet("chat")
-    check(f.size == 180 and f.flags is None and f.color[2] == 1, "damaged font settings are used")
-    for name, group in {"ChatFontNormal": "chat", "GameTooltipText": "tooltip", "QuestFont": "quest", "SystemFont_Huge1": "titles", "ZoneTextFont": "zone",
-                        "NumberFontNormal": "numbers", "SomethingNew": "interface", "SystemFont_NamePlate": "plates"}.items():
-        check(ns.fontGroup(name) == group, f"{name} is in {ns.fontGroup(name)}")
-
-
 def settings():
     for name, db in {**OLD, **ODD}.items():
         for pad in (False, True):
             start("settings " + name, db, pad)
     L, g, ns = start("1.0.0", OLD["1.0.0"])
     check(ns.margin() == 40, "1.0.0: margin lost")
-    check(ns.on("focus") is False and ns.on("map") is True and ns.on("xptop") is True, "1.0.0: options changed")
+    check(ns.on("map") is True, "1.0.0: options changed")
     check(g.WindwardUIDB.backup is not None, "1.0.0: no copy before the migration")
     check(ns.restoreBackup() is True and g.WindwardUIDB.margin == 40, "the copy cannot be restored")
     L, g, ns = start("1.1.0", OLD["1.1.0"])
@@ -171,7 +162,7 @@ def autopilot():
       function GetCVar() return "1" end
     """)
     check(ns.starterApply() is True, "autopilot does not start")
-    check(all(ns.on(k) for k in ("xptop", "focus", "map", "windows", "sheathe", "chatkey", "route", "prompt", "room", "rest", "padbags")), "autopilot: an extra is off")
+    check(all(ns.on(k) for k in ("map", "autopad", "padbags")), "autopilot: an extra is off")
     check(g.HAVE["Questie"] and not g.HAVE["EllesmereUIMinimap"], "autopilot: addons")
     check(g.HAVE["Baganator"] and not g.HAVE["EllesmereUIBags"], "autopilot: controller bags")
     g.fire("PLAYER_LOGOUT")
@@ -186,28 +177,12 @@ def autopilot():
     check(g.LeaPlusDB.AutoSellJunk == "Off" and g.LeaPlusDB.FasterLooting is None and g.EllesmereUIDB.ppUIScale == 1, "autopilot: values not put back")
     check(chat.bgAlpha == 0.5, "autopilot: undo overwrote the player's own change")
     check(not g.HAVE["Questie"] and g.HAVE["EllesmereUIMinimap"] and g.HAVE["EllesmereUIBags"] and not g.HAVE["Baganator"], "autopilot: addons not put back")
-    check(not ns.on("xptop") and g.WindwardUIDB.starter.state == "off", "autopilot: extras not put back")
+    check(not ns.on("map") and g.WindwardUIDB.starter.state == "off", "autopilot: extras not put back")
     for db in ("5", "{ state = 'on' }", "{ state = 'on', left = 3, was = 4, opt = 'x', done = 7 }", "{ state = 'undo', was = { a = 5, b = { var = 'nope', way = { 1 } } } }"):
         L, g, ns = start("autopilot " + db, "{ schema = 2, starter = " + db + " }")
         g.fire("PLAYER_LOGOUT")
         log = list(g.WindwardUIDB.padLog.values()) if g.WindwardUIDB.padLog else []
         check(not any("ERR" in x for x in log), "autopilot " + db + ": " + "; ".join(x for x in log if "ERR" in x))
-    check(abs(ns.windowScale(340, 444, 1600, 1200) - 1.5) < 1e-6 and ns.windowScale(1500, 1100, 1600, 1200) == 1, "window scale")
-    pieces, last = ns.routePieces(L.eval("{ { walk = true, way = { { 0, 0 }, { 1, 0 }, { 1, 1 } } }, { from = { 1, 1 }, to = { 2, 2 } } }"), L.eval("function(p) return p[1], p[2] end"))
-    check(len(list(pieces.values())) == 3 and last[1] == 2, "route pieces")
-    T = L.table_from
-    R = lambda *a: T(list(a))
-    check(ns.overlap(R(0, 0, 10, 10), R(5, 5, 20, 20)) and not ns.overlap(R(0, 0, 10, 10), R(10, 0, 20, 10)), "overlap")
-    win = R(100, 100, 900, 900)
-    x, y = ns.beside(R(200, 200, 500, 400), T([win]), 2133, 1200)
-    check(not ns.overlap(R(x, y, x + 300, y + 200), win) and x >= 4 and y >= 4 and x + 300 <= 2129 and y + 200 <= 1196, f"beside: {x} {y}")
-    check(ns.beside(R(0, 0, 300, 200), T([R(0, 0, 2133, 1200)]), 2133, 1200) in (None, (None, None)), "beside: no room")
-    for u, want in (({}, None), ({"busy": True, "soft": True, "softNear": True}, None), ({"soft": True, "softNear": True}, "Talk"),
-                    ({"soft": True, "softNear": True, "softObject": True}, "Use"), ({"soft": True, "softNear": True, "softLoot": True}, "Loot"),
-                    ({"soft": True, "target": True, "targetTalk": True}, "Talk"), ({"target": True, "targetEnemy": True}, "Attack"),
-                    ({"target": True}, None), ({"near": True}, "Attack")):
-        got = ns.promptFor(T(u))
-        check((got[0] if isinstance(got, tuple) else got) == want, f"prompt {u}: {got}")
     # nameplates came with 1.3.0: written for someone who had Autopilot on before, and nothing else again
     L, g, ns = start("autopilot later", "{ schema = 2, starter = { state = 'on', left = {}, done = { EllesmereUI = true }, was = {}, opt = {}, addons = {}, cvars = {} } }")
     L.execute("""
@@ -220,11 +195,7 @@ def autopilot():
     addons = g.EllesmereUIDB.profiles.A.addons
     check(addons.EllesmereUINameplates.friendlyNPCNameSize == 17 and addons.EllesmereUIChat.chat.bgAlpha == 1, "autopilot: later settings")
     check(g.WindwardUIDB.starter.done.EllesmereUI == 2 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
-    L, g, ns = start("chat")
-    ns.toggleChat(); g.tick()
-    check(ns.chatHidden() is True, "chat not hidden")
-    ns.toggleChat()
-    check(ns.chatHidden() is False, "chat not back")
+
 
 
 # ---- codes. These may be posted anywhere, so they work for ever; never change one.
@@ -336,7 +307,7 @@ def sound(name, W, H, M, r, strict):
 # ---- who decides what is visible
 def visible():
     L = runtime()
-    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Rules.lua"))
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua"))
     f = L.execute("""
       local f = { a = 0.8 }
       function f:GetAlpha() return self.a end
@@ -365,7 +336,7 @@ def visible():
     check(abs(f.a - 0.5) < 1e-6, "stage: not back at once")
     # a secret can only be kept and given back
     L.execute("SECRET = setmetatable({}, { __index = function() error('compared') end }); function issecretvalue(v) return v == SECRET end")
-    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua", "Rules.lua"))
+    ns = load(L, ("Core.lua", "Catalog.lua", "Stage.lua"))
     g = L.execute("local f = { a = SECRET } function f:GetAlpha() return self.a end function f:SetAlpha(v) self.a = v end function f:GetName() return 'Y' end return f")
     ns.stage.vote(g, "rest", 0, 1.2)
     check(g.a == 0, "stage: a secret is not out of sight at once")
@@ -375,33 +346,6 @@ def visible():
     e = L.execute("local f = { a = 1 } function f:GetAlpha() return self.a end function f:SetAlpha(v) self.a = v end function f:GetName() return 'ERB_Health' end return f")
     ns.stage.vote(e, "rest", 0, 1.2)
     check(e.a == 0, "stage: a bar whose addon reads it back is in between")
-
-    # calm or not
-    T = L.table_from
-    calm = lambda seq: [bool(ns.calm(T(f), mem, t)) for mem in [L.table()] for t, f in seq]
-    R = {"resting": True}
-    check(calm([(0, R)]) == [True], "calm: not from the start in an inn")
-    check(calm([(0, {}), (10, R), (13, R), (14.5, R)]) == [False, False, False, True], "calm: too soon on entering")
-    check(calm([(0, R), (1, {**R, "combat": True}), (4, R), (5.5, R)]) == [True, False, False, True], "calm: combat")
-    check(calm([(0, R), (1, {})]) == [True, False], "calm: outside")
-    for k in ("hostile", "busy", "held"):
-        check(calm([(0, R), (1, {**R, k: True}), (3, R), (6, R)]) == [True, False, False, True], "calm: " + k)
-    def gone(**f):
-        t = ns.resting(T({"resting": True, "level": 20, **f}), L.table(), 100)
-        return {k for k, v in t.items() if v}
-    ALL = {"buffs", "debuffs", "bars", "meters", "units", "target", "buttons"}
-    check(gone() == ALL, f"rest: {gone()}")
-    check(gone(debuff=True) == ALL - {"debuffs"} and gone(expiring=True) == ALL - {"buffs"}, "rest: effects")
-    check(gone(healthAt=97) == ALL - {"units"} and gone(healthAt=50) == ALL, "rest: health")
-    check(gone(target=True) == ALL - {"target"} and gone(level=3) == ALL - {"buttons"}, "rest: target, level")
-    check(gone(soft=True) == ALL - {"buttons"} and gone(soft=True, prompt=True) == ALL, "rest: someone to talk to")
-    check(gone(combat=True) == set(), "rest: combat")
-    for k in ALL:
-        check(ns.catalog.REST[k] is not None, "rest: no group " + k)
-    for n in ("MicroMenuContainer", "BagsBar", "Minimap", "MinimapCluster", "ObjectiveTrackerFrame"):
-        for k, grp in ns.catalog.REST.items():
-            names = list((grp.names or L.table()).values())
-            check(n not in names and not ns.catalog.like(n, grp.like), f"rest: {n} is in {k}")
 
 
 def clashes(W, H, M, pad, thin=1, dev=None):
@@ -517,47 +461,6 @@ def comfort():
                 check(not c, f"{name} at {v:.2f}: {c}")
 
 
-# ---- rested, and by the fire
-def camp():
-    L = runtime()
-    ns = load(L, ("Core.lua", "Bus.lua", "Rules.lua"))
-    T = L.table_from
-    g = lupa.LuaRuntime(unpack_returned_tuples=True)
-    r = g.table()
-    g.eval("function(s, ns) assert(loadstring(s))('x', ns) end")(read(ADDON, "Rested.lua"), r)
-    for a, w in {(430, 1000, False, 10, 60): ("Rested 43%", 43), (430, 1000, True, 10, 60): ("Resting 43%", 43), (1500, 1000, True, 10, 60): ("Fully rested 150%", 150),
-                 (None, 1000, True, 10, 60): ("Resting 0%", 0), (1, 1000, False, 10, 60): ("Rested 1%", 1)}.items():
-        check(r.restedText(*a) == w, f"rested {a}: {r.restedText(*a)}")
-    check(r.restedText(5, 10, True, 60, 60) is None and r.restedText(5, 0, True, 1, 60) is None and r.restedText(None, None, True, None, None) is None, "rested: at the cap")
-    mem = [L.table()]
-    for x in (19, 40, 300):
-        for w, h in ((495, 217), (430, 120), (200, 400), (0, 0)):
-            for right, top in ((980, 670), (500, 260), (100, 50)):
-                kw, kh, kt = ns.chatGrown(x, 60, w, h, right, top)
-                check(1 <= kw <= 1.6 and 1 <= kh <= 1.75 and 1 <= kt <= 1.4, f"chat grown {kw} {kh} {kt}")
-                check(kw == 1 or x + w * kw <= right + 0.01, "chat grown past where it may")
-                check(kh == 1 or 60 + h * kh <= top + 0.01, "chat grown past the top")
-    at = lambda now, **f: ns.campState(T(f), mem[0], now)
-    check(at(0) is None and at(1, near=True) == "near" and at(2, warm=60, near=True) == "warming", "camp: coming to a fire")
-    check(at(60, warm=60, benefit=3660) == "blessed" and at(64, benefit=3660) == "blessed" and at(68, warm=90, benefit=3660) == "fireside", "camp: benefits")
-    check(at(69, benefit=3660) == "fireside" and at(75, benefit=3660, moving=True) is None and at(76, near=True, benefit=3660) is None, "camp: away, and gone for a moment")
-    check(at(200, warm=True, benefit=7000) == "blessed" and at(201, combat=True, benefit=7000) is None and at(202, warm=True, benefit=7000) == "fireside", "camp: again, and combat")
-    for i in range(10):
-        check(all(at(203 + i * 60 + k, warm=True, benefit=7060 + i * 60) == "fireside" for k in range(0, 60, 5)), "camp: received again every minute is no news")
-    check(mem[0].renewed, "camp: renewed")
-    check(at(1000, dead=True, warm=True) is None, "camp: dead")
-    mem[0] = L.table() # a fire without a camp: the minute ends with nothing
-    check(at(0, near=True) == "near" and at(1, warm=61, near=True) == "warming" and at(60, warm=61, near=True) == "warming", "camp: bare fire")
-    check(at(61, near=True) == "warming" and all(at(k, near=True) == "fireside" for k in range(65, 201, 5)), "camp: bare fire, the minute over")
-    check(at(201, near=True, moving=True) is None and at(206, near=True) is None and at(207, near=True, warm=267) == "warming", "camp: bare fire, up and down again")
-    mem[0] = L.table()
-    check(at(1, warm=61, near=True) == "warming" and at(20, near=True, moving=True) == "near", "camp: got up early")
-    mem[0] = L.table()
-    check(at(5, benefit=999) is None, "camp: benefits that were there at the start")
-    for s, w in {-5: "0 s", 0.2: "1 s", 60: "60 s", 120: "2 min", 3599: "1 h", 3600: "1 h", 2700: "45 min"}.items():
-        check(ns.span(s) == w, f"span {s}: {ns.span(s)}")
-
-
 SCREENS = {"4:3": 1600, "3:2": 1800, "16:10": 1920, "16:9": 2133, "18:9": 2400, "19.5:9": 2600, "21:9": 2800, "32:9": 4267}
 
 
@@ -653,7 +556,7 @@ def solver():
     check(gold["engine"] == engine, f"ENGINE is {engine}, tests/layouts.json was made with {gold['engine']}: run with --accept")
 
 
-for part in (package, whole, fonts, settings, autopilot, codes, visible, layers, bus, camp, legible, comfort, solver):
+for part in (package, whole, settings, autopilot, codes, visible, layers, bus, legible, comfort, solver):
     n = len(fails)
     part()
     print(("ok   " if len(fails) == n else "BAD  ") + part.__name__)

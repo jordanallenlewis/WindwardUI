@@ -19,7 +19,6 @@ Catalog.lua
 Devices.lua
 Theme.lua
 # policy
-Rules.lua
 Comfort.lua
 Solve.lua
 # effect
@@ -27,23 +26,12 @@ Stage.lua
 Sense.lua
 Screens.lua
 Share.lua
-Fonts.lua
 Place.lua
-Room.lua
 # experience
 Controller.lua
 Map.lua
 Layout.lua
-Focus.lua
-Xp.lua
-Rested.lua
 Windows.lua
-Chat.lua
-Bezel.lua
-Route.lua
-Prompt.lua
-Rest.lua
-Camp.lua
 Guard.lua
 # shell
 Starter.lua

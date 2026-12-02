@@ -57,24 +57,12 @@ function ns.livePad()
 end
 
 -- Out of the box WindwardUI arranges what is there and nothing else. Everything beyond that is turned on by the player.
-local DEFAULT = { layout = true, xptop = false, focus = false, map = false, autopad = false, fonts = false,
-  windows = false, padbags = false, sheathe = false, chatkey = false, route = false, prompt = false, rest = false, rested = false, camp = false, bezel = false, room = true, wide = true, comfort = true }
+local DEFAULT = { layout = true, map = false, autopad = false, padbags = false, wide = true, comfort = true }
 local LABEL = {
-  layout = "arrange the interface for this screen", xptop = "XP bar along the top edge",
-  focus = "with a controller, show only the focused quest",
-  fonts = "your own fonts for the game's text",
-  windows = "with a controller, larger shop, bank, mail and bag windows", padbags = "with a controller, Baganator's bags",
-  sheathe = "with a controller, holding X sheathes or draws the weapon",
-  prompt = "the button to press over whoever or whatever it is for",
-  rest = "in inns and cities, buffs and what is for a fight fade away while nothing is going on",
-  rested = "how much rested experience there is, at the XP bar",
-  camp = "the warmth of a campfire, and the people around it",
+  layout = "arrange the interface for this screen",
+  padbags = "with a controller, Baganator's bags",
   comfort = "with Autopilot, sizes for the distance this screen is looked at from",
   wide = "on very wide screens, everything within comfortable view",
-  room = "what a window would cover steps out of sight",
-  route = "with a controller, Shortest Path's route on OpenMap's map",
-  bezel = "the frame and buttons of the minimap only while the mouse is on it (OpenMap Minimap)",
-  chatkey = "with a controller, holding B hides or shows the chat",
   map = "with a controller, the map button opens the full-screen map", autopad = "switch interface with the device in use (reloads the interface)",
 }
 function ns.on(key)

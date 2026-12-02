@@ -46,20 +46,6 @@ cat.IGNORE = { "ManagedFrameContainer$", "^SuperTracked", "^Gamepad", "^SmartNav
   "^LossOfControl", "^RaidWarning", "^PrivateRaid", "^Boss", "^AlertFrame", "^OpenMapMinimap", "^ERB_", "^ECME_", "CooldownViewer$",
   "^WindwardUI", "^EllesmereEAB_XPBar$", "^EllesmereEAB_RepBar$", "^BetterForeverXP", "^ForeverTracker", "Focus$" }
 
--- What is for a fight. Out of sight in an inn or a city while nothing is going on (Rest.lua), each group by its own rules.
--- Menu and bag buttons, the minimap, the quest and group frames are not.
-cat.REST = {
-  buffs = { names = ns.NAMES.buffs },
-  debuffs = { names = ns.NAMES.debuffs },
-  units = { names = { "EllesmereUIUnitFrames_Player", "EllesmereUIUnitFrames_Pet", "PlayerFrame", "PetFrame" } },
-  target = { names = { "EllesmereUIUnitFrames_Target", "EllesmereUIUnitFrames_TargetTarget", "EllesmereUIUnitFrames_Focus", "TargetFrame", "FocusFrame" } },
-  buttons = { names = { "GamepadMainActionBarFrame", "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight",
-      "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar" },
-    like = { "^EABBar_", "^EllesmereEAB_Bar%d", "^EllesmereEAB_MainBar", "^EllesmereEAB_Stance", "^EllesmereEAB_Pet" } },
-  bars = { like = { "^ERB_", "^ECME_CDMBar_", "^EllesmereUIResourceBarsFrame$" }, names = { "EssentialCooldownViewer", "UtilityCooldownViewer",
-      "BuffIconCooldownViewer", "BuffBarCooldownViewer", "PersonalResourceDisplayFrame" } },
-  meters = { like = { "^EllesmereUIDMFrame%d", "^DamageMeterSessionWindow%d" }, names = { "DamageMeter" } },
-}
 -- EllesmereUI reads back how visible these are and keeps it: all or nothing, never in between
 cat.SNAP = { "^ERB_", "^ECME_", "^EllesmereUIResourceBarsFrame$" }
 -- goes out of sight where the screen is small for the distance (Comfort.lua): from this thinness on

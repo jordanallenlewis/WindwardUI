@@ -29,7 +29,7 @@ ns.STARTER_ADDONS = {
 -- two addons for one job: the second steps aside for the first
 local INSTEAD = { { "OpenMapMinimap", "EllesmereUIMinimap" }, { "EllesmereUI", "EllesmereUIDataBars" }, { "EllesmereUI", "EllesmereUIQuickdraw" },
   { "EllesmereUI", "EllesmereUIMythicTimer" } }
-local EXTRAS = { "layout", "xptop", "focus", "map", "autopad", "windows", "padbags", "sheathe", "chatkey", "route", "prompt", "room", "rest", "rested", "camp", "bezel" }
+local EXTRAS = { "layout", "map", "autopad", "padbags" }
 local CVARS = {
   { "cameraDistanceMaxZoomFactor", "2.6" }, { "cameraZoomSpeed", "20" }, { "showTimestamps", "%I:%M " },
   { "nameplateShowEnemies", "1" }, { "nameplateShowFriendlyPlayers", "1" }, { "nameplateShowOnlyNameForFriendlyPlayerUnits", "1" },
