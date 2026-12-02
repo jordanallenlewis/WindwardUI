@@ -659,7 +659,26 @@ def fuzz(runs=None, actions=70):
         g.clearWatch()
 
 
-PARTS = [smoke, camp, prompt, rest, screens, fuzz]
+def chatfit():
+    """EllesmereUI's chat is fitted to every screen like the rest: on it, clear of the ring, letters never smaller than its own"""
+    for screen in SCREENS:
+        for pad in (True, False):
+            name = f"chat fit {screen} {'pad' if pad else 'kbm'}"
+            G = Game(name, pad, screen, eui=True)
+            g = G.g
+            W, H = SCREENS[screen][:2]
+            G.run(3)
+            c, ring = G.rect(g.ChatFrame1), G.rect(g.GamepadMainActionBarFrame)
+            check(inside(c, [0, 0, W, H], 2), f"{name}: chat off the screen {c}")
+            if pad:
+                check(not overlap(c, ring, 4), f"{name}: chat on the ring {c} {ring}")
+            cfg = G.chatCfg
+            check(cfg.chatFontSize >= 14, f"{name}: chat letters shrank to {cfg.chatFontSize}")
+            check(cfg.chatPosition.point == "BOTTOMLEFT", f"{name}: chat not placed by the layout")
+            G.clean("")
+
+
+PARTS = [smoke, camp, prompt, rest, screens, chatfit, fuzz]
 
 
 def main(only=None):

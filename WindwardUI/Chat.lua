@@ -198,6 +198,7 @@ end)
 -- ... and it is large: the center of things for as long as they sit together. Not in a fight: what is large then stays so
 -- until it is over (everything is arranged around it), and nothing grows.
 local big, keptSize, due = nil, nil, {}
+local chatFrames -- below
 -- by two corners: a size that is set lets the game lay out its tabs in the name of an addon, and whispers break on that
 local function corners(f, w, h, l, b)
   local p = f.SetPointBase or f.SetPoint
@@ -244,9 +245,52 @@ local function euiSize(c, k)
   end
   if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
 end
+-- EllesmereUI's chat on every screen: placed and sized by the layout, through its own settings (it guards its anchor),
+-- its letters as large as this screen needs to read them (Comfort.lua). Its own size and letters, as the player or
+-- Autopilot made them, are kept aside: every screen is fitted from those, and a change made in EllesmereUI becomes the own.
+local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) <= 1 end
+function ns.chatOwn()
+  local c = euiChat()
+  if not c or keptSize or type(WindwardUIDB) ~= "table" then return end
+  local db, f = WindwardUIDB, _G.ChatFrame1
+  local cur = type(c.chatSize) == "table" and c.chatSize or {}
+  local w, h = cur.w or f:GetWidth(), cur.h or f:GetHeight()
+  local font = c.chatFontSize or select(2, f:GetFont())
+  local fit = type(db.chatFit) == "table" and db.chatFit or {}
+  local own = type(db.chatOwn) == "table" and db.chatOwn
+  if not own or not (near(fit.w, w) and near(fit.h, h)) then
+    own = { w = w, h = h, font = own and own.font or font, pos = own and own.pos or ns.copyOf(c.chatPosition) }
+    db.chatOwn = own
+  end
+  if type(font) == "number" and not near(fit.font, font) then own.font = font end
+  return own
+end
+-- x, y, w, h: in the interface's units
+function ns.placeEuiChat(r)
+  local c, own = euiChat(), ns.chatOwn()
+  local f = _G.ChatFrame1
+  if not (c and own and f) then return end
+  local q = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local x, y, w, h = r[1] / q, r[2] / q, math.floor(r[3] / q + 0.5), math.floor(r[4] / q + 0.5)
+  local font = own.font
+  if type(font) == "number" then font = math.floor(ns.grown(font, ns.readSize() / q) + 0.5) end
+  local p, sz = c.chatPosition, c.chatSize
+  if type(p) == "table" and p.point == "BOTTOMLEFT" and near(p.x, x) and near(p.y, y) and type(sz) == "table" and near(sz.w, w) and near(sz.h, h)
+    and (not font or c.chatFontSize == font) then return end
+  WindwardUIDB.chatFit = { w = w, h = h, font = font }
+  ns.glide(chatFrames(), function()
+    c.chatPosition = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = x, y = y }
+    c.chatSize = { w = w, h = h }
+    if font then c.chatFontSize = font end
+    corners(f, w, h, x, y)
+    if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
+  end, "chat")
+end
+ns.answer("chatOwn", ns.chatOwn)
+ns.answer("placeEuiChat", ns.placeEuiChat)
 -- the chat, and every frame drawn where it is (its panel, tabs, input box and sidebar hang from the screen, not from it)
 local function CHATTY(n) return n:find("^ChatFrame") or n:find("^GeneralDock") or n:find("Chat") or n:find("^QuickJoin") end
-local function chatFrames()
+function chatFrames()
   local f = _G.ChatFrame1
   local list = { f, _G.GeneralDockManager, _G.ChatFrame1EditBox }
   local l, b, w, h = f:GetRect()

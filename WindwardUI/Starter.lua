@@ -45,7 +45,7 @@ local CVAR_REV = 3
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
 -- rev: since when; what an addon has had already is not written again
-local REV = { EllesmereUI = 2 }
+local REV = { EllesmereUI = 3 }
 local function set(addon, var, path, value, new, rev) W[#W + 1] = { addon, var, path, value, new, rev or 1 } end
 local function had(st, addon)
   local d = st.done[addon]
@@ -88,8 +88,7 @@ set("BetterForeverXP", "BetterForeverXPDB", { "locked" }, true, true)
 set("Baganator", "BAGANATOR_CONFIG", { "Profiles", "*", "bag_icon_size" }, 46)
 -- EllesmereUI: the profile in use. Bars make room for the game's own controller bars; what matters in a fight shows in a fight.
 local E, EV, A = "EllesmereUI", "EllesmereUIDB", "@profile"
-set(E, EV, { "ppUIScaleAuto" }, false, true)
-set(E, EV, { "ppUIScale" }, 0.64, true)
+set(E, EV, { "ppUIScaleAuto" }, false, true) -- the size is WindwardUI's, per screen (Screens.lua, Comfort.lua)
 for b in ("MainBar Bar2 Bar3 Bar4 Bar5 Bar6 Bar7 Bar8 Bar9 Bar10 StanceBar PetBar"):gmatch("%S+") do
   set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", b, "alwaysShowButtons" }, false)
   set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", b, "gamepadHideBar" }, true)
@@ -111,6 +110,14 @@ set(E, EV, { "profiles", A, "addons", "EllesmereUIDamageMeters", "dm", "visibili
 for k, v in pairs({ bgAlpha = 0.15, hideBorders = true, sidebarVisibility = "mouseover", sidebarRight = true, idleFadeDelay = 30,
   idleFadeStrength = 35, tabInnerPaddingX = 2 }) do
   set(E, EV, { "profiles", A, "addons", "EllesmereUIChat", "chat", k }, v)
+end
+-- one look on every computer and screen, whatever profile it came with: the game's own letters with an outline, chat in the
+-- game's style. Sizes are in the interface's units; how large that is on each screen is WindwardUI's (Comfort.lua)
+for k, v in pairs({ global = "__blizzard", outlineMode = "outline" }) do set(E, EV, { "profiles", A, "fonts", k }, v, true, 3) end
+set(E, EV, { "profiles", A, "fonts", "_styleSlots", "active" }, "blizzard", true, 3)
+for k, v in pairs({ useBlizzardStyle = true, useForeverStyle = true, chatFontSize = 16, editBoxFontSize = 16, tabFontSize = 13,
+  inputOnTop = false, extendBgBehindTabs = false }) do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIChat", "chat", k }, v, true, 3)
 end
 -- nameplates: names that can be read from a sofa, quest progress on who it is about, the target unmistakable
 for k, v in pairs({ showFriendlyNPCs = true, friendlyNPCNameSize = 17, friendlyNPCTitleSize = 13,

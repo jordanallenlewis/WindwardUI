@@ -219,7 +219,11 @@ def autopilot():
     g.fire("PLAYER_LOGOUT")
     addons = g.EllesmereUIDB.profiles.A.addons
     check(addons.EllesmereUINameplates.friendlyNPCNameSize == 17 and addons.EllesmereUIChat.chat.bgAlpha == 1, "autopilot: later settings")
-    check(g.WindwardUIDB.starter.done.EllesmereUI == 2 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
+    check(g.WindwardUIDB.starter.done.EllesmereUI == 3 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
+    # 3.2: one look on every computer, whatever profile it came with
+    prof = g.EllesmereUIDB.profiles.A
+    check(prof.fonts and prof.fonts["global"] == "__blizzard" and addons.EllesmereUIChat.chat.useForeverStyle == True, "autopilot: the look")
+    check(g.EllesmereUIDB.ppUIScale == 1, "autopilot: wrote a size of the interface (the size is per screen)")
     L, g, ns = start("chat")
     ns.toggleChat(); g.tick()
     check(ns.chatHidden() is True, "chat not hidden")

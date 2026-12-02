@@ -489,7 +489,16 @@ local function measure(dense)
   local big = ns.ask("chatBig") -- people are together
   if big and s.chat then s.chat, s.chatMiddle = { s.chat[1] * big[1], s.chat[2] * big[2] }, true end
   s.chatPad, s.shown = ns.chatPad(), { buffs = auraShown("buffs"), debuffs = auraShown("debuffs") }
-  if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then s.chatAt = { rect(_G.ChatFrame1) } end
+  if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then
+    -- EllesmereUI's chat: fitted to this screen from its own size, like any other; held where it is while people are together
+    local own = not big and ns.ask("chatOwn")
+    if own then
+      local q = ratio(_G.ChatFrame1)
+      s.chat, s.chatEUI = { own.w * q, own.h * q }, true
+    else
+      s.chatAt = { rect(_G.ChatFrame1) }
+    end
+  end
   local ring = frameOf("ring")
   if ring and ring:IsVisible() then s.ring = ringShape(ring) end
   local xp, rep = _G.EllesmereEAB_XPBar, _G.EllesmereEAB_RepBar
@@ -634,7 +643,9 @@ local function apply(why)
   end
   for k in pairs(NAMES) do
     local f, r = frameOf(k), out[k]
-    if f and r then
+    if f and r and k == "chat" and s.chatEUI then
+      ns.ask("placeEuiChat", r)
+    elseif f and r then
       local q = ratio(f)
       -- a minimap that is held on screen may reach above it by its header
       if k == "mm" and s.mmInset and canMove(f) then f:SetClampRectInsets(0, 0, -s.mmInset / q, 0) end
