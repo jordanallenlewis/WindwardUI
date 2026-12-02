@@ -27,7 +27,14 @@ local function wayFrame(k, any)
   if not f:IsMouseEnabled() then return f end -- it is being dragged otherwise
 end
 local PADONLY = { ring = true, rolls = true }
+local frameOf0
 local function frameOf(k, any)
+  local f = frameOf0(k, any)
+  -- linked in its addon to another frame: it follows that one, and is in the way like any other
+  if f and not any and ns.writerFor(f) and not ns.writable(f) then return end
+  return f
+end
+frameOf0 = function(k, any)
   if not any and ns.on("el_" .. k) == false then return end -- left to the player
   if PADONLY[k] and not livePad() then return end
   if k == "arrow" or k == "compass" then return wayFrame(k, any) end
@@ -200,7 +207,7 @@ local function release()
   for f, b in pairs(base) do
     if b.kind ~= "edge" and placed[f] then
       placed[f], b.dy = nil, 0
-      setPoint(f, b[1], UIParent, b[2], b[3], b[4])
+      if not ns.writerFor(f) then setPoint(f, b[1], UIParent, b[2], b[3], b[4]) end
     end
   end
   clusterWas, clusterMoved, unitMoved = 0, 0, 0
@@ -499,6 +506,8 @@ local function measure(dense)
     s.mm = { rect(mm) }
     s.mmMove = mm == frameOf("mm") and not lost[mm] or nil
   end
+  -- the XP bar along the top edge: a little in, for the glow around it and for a TV's edge
+  if s.xp then s.xpInset = (math.max(0, ns.margin() - 20) + 5) * ns.unit() end
   s.auraMiddle = ns.canCentreAuras() or nil
   s.wide = ns.on("wide") or nil
   local d = ns.thisDevice()
@@ -594,8 +603,17 @@ local function verify()
     end
   end
 end
+local hiddenWait
 local function apply(why)
   if unlocked() or InCombatLockdown() or not ns.on("layout") then return end
+  -- another addon has the whole interface out of sight (a campfire, a cinematic view): later
+  if not UIParent:IsShown() or UIParent:GetAlpha() < 0.5 then
+    if not hiddenWait then
+      hiddenWait = true
+      C_Timer.After(3, function() hiddenWait = nil; ns.applyLayout(why) end)
+    end
+    return
+  end
   local wait = settle - GetTime()
   if wait > 0 and wait <= SETTLE then
     C_Timer.After(wait + 0.05, function() ns.applyLayout(why) end)
@@ -642,7 +660,9 @@ local function apply(why)
     n = n + 1
     local dy = b.kind ~= "edge" and (b.kind == "unit" and out.unitDy or out.clusterDy) / ratio(f) or 0
     if b.kind ~= "edge" then b.dy = dy * ratio(f) end
-    if b.kind ~= "edge" and (dy ~= 0 or placed[f]) then pin(f, b[1], UIParent, b[2], b[3], b[4] + dy) end
+    -- linked in its addon to another frame of the cluster: it moves with that one
+    local follows = ns.writerFor(f) and not ns.writable(f)
+    if b.kind ~= "edge" and not follows and (dy ~= 0 or placed[f]) then pin(f, b[1], UIParent, b[2], b[3], b[4] + dy) end
   end
   if s.auraMiddle then
     local ok, err = pcall(centreAuras)
@@ -799,6 +819,7 @@ local function signature()
 end
 local function watch()
   if not done or InCombatLockdown() or unlocked() or not ns.on("layout") then return end
+  if not UIParent:IsShown() or UIParent:GetAlpha() < 0.5 then lastSig, newSig = nil, nil return end
   local s = signature()
   if not lastSig then lastSig = s return end
   if s == lastSig then newSig = nil return end

@@ -88,6 +88,9 @@ for k, v in pairs({ autoplay = true, autoplaySubzones = true, autoplayExplored =
 end
 for k, v in pairs({ autoplay = true, readWholeBook = true }) do set("Spoken", s, { "profiles", "*", "Modules", "Readables", k }, v) end
 set("BetterForeverXP", "BetterForeverXPDB", { "locked" }, true, true)
+-- Embers: the fire is for company. The camera holds still, chat and names stay.
+set("Embers", "EmbersDB", { "rotateSpeed" }, 0)
+set("Embers", "EmbersDB", { "socialMode" }, true)
 set("Baganator", "BAGANATOR_CONFIG", { "Profiles", "*", "bag_icon_size" }, 46)
 -- EllesmereUI: the profile in use. Bars make room for the game's own controller bars; what matters in a fight shows in a fight.
 local E, EV, A = "EllesmereUI", "EllesmereUIDB", "@profile"

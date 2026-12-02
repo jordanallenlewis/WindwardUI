@@ -93,8 +93,29 @@ local function compass(f, l, b, w, h)
   return true
 end
 
-local BYNAME = { OpenMapMinimapFrame = openMapMinimap, ShortestPathForeverCompass = compass }
+-------------------------------------------------------------------------------
+-- Better Forever XP: point, relative point and offsets in the bar's own units, read by its layout at every change.
+-------------------------------------------------------------------------------
+local function betterXp(f, l, b, w, h)
+  local db = _G.BetterForeverXPDB
+  if type(db) ~= "table" then return false end
+  local q = ratio(f)
+  db.point, db.relativePoint, db.x, db.y = "BOTTOMLEFT", "BOTTOMLEFT", l / q, b / q
+  f:ClearAllPoints()
+  f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l / q, b / q)
+  return true
+end
+
+local BYNAME = { OpenMapMinimapFrame = openMapMinimap, ShortestPathForeverCompass = compass, BetterForeverXPBar = betterXp }
 for n in pairs(SPOKEN) do BYNAME[n] = spoken end
+
+-- whether the addon lets a frame be placed: an EllesmereUI element linked to another one follows that one instead
+function ns.writable(f)
+  if not ns.writerFor(f) then return false end
+  local E, key = _G.EllesmereUI, euiKey(f)
+  if key and E and E.IsUnlockAnchored and E.IsUnlockAnchored(key) then return false end
+  return true
+end
 
 -- the writer for a frame, or nil: then it is not another addon's to place, and Place.lua sets it itself
 function ns.writerFor(f)
@@ -120,17 +141,21 @@ function ns.keptPoint(f)
   if type(k) == "table" and type(k[1]) == "string" and type(k[3]) == "number" and type(k[4]) == "number" then return k end
 end
 
+local logged = setmetatable({}, { __mode = "k" })
 -- place a frame through its addon: a, rp, x, y as for SetPoint on UIParent, in the frame's own units
 function ns.writeThrough(f, a, rp, x, y)
   local w = ns.writerFor(f)
   if not w or InCombatLockdown() then return false end
-  local n = f:GetName()
+  local n, before = f:GetName(), nil
   if n and not kept()[n] and f:GetNumPoints() == 1 then
     local pa, rel, prp, px, py = f:GetPoint(1)
-    if rel == UIParent or rel == nil then kept()[n] = { pa, prp, px, py } end
+    if rel == UIParent or rel == nil then before = { pa, prp, px, py } end
   end
   local l, b, wd, h = ns.rectAt(f, a, rp, x, y)
   local ok, took = pcall(w, f, l, b, wd, h)
+  if ok and took and before then kept()[n] = before end
+  local line = ("wrote %s %s %.0f,%.0f %.0fx%.0f"):format(tostring(n), ok and (took and "ok" or "refused") or ("ERR " .. tostring(took)), l, b, wd, h)
+  if logged[n or f] ~= line then logged[n or f] = line; ns.plog(line) end
   return ok and took or false
 end
 

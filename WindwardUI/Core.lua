@@ -16,7 +16,7 @@ function ns.plog(m)
   local l = WindwardUIDB.padLog or {}
   WindwardUIDB.padLog = l
   l[#l + 1] = date("%H:%M:%S ") .. m
-  while #l > 60 do table.remove(l, 1) end
+  while #l > 200 do table.remove(l, 1) end
 end
 
 -- Every part runs behind this: an error in one is logged and leaves the rest alone. A part that keeps failing stops for

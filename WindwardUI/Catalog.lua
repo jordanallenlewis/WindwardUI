@@ -14,7 +14,7 @@ ns.NAMES = {
   focus = { "EllesmereUIUnitFrames_Focus" }, speech = { "SpokenPlayerFrame" },
   group = { "EllesmereUIRaidFrameContainer" }, party = { "ERFPartyHeader" },
   rolls = { "GamepadGroupLootRollFrame" }, alerts = { "AlertFrame" }, errors = { "UIErrorsFrame" },
-  arrow = {}, compass = { "ShortestPathForeverCompass" },
+  arrow = {}, compass = { "ShortestPathForeverCompass" }, xp = { "BetterForeverXPBar" },
 }
 -- move as one with the game's ability ring, and the unit frames beside it
 cat.CLUSTER = { "^ERB_", "^ECME_CDMBar_", "^EllesmereUIResourceBarsFrame$" }
