@@ -511,6 +511,21 @@ local function guardCard(tip)
   if ours(o) then return end
   if faded(o) or covers(tip, card) or covers(tip, card.welcome) then tip:Hide() end
 end
+-- any other tooltip-like frame over the card (the game's own aura tooltips among them): looked for among what hangs from
+-- the screen, a few times a second while sitting
+local namedOnce = {}
+local function sweep()
+  if not (fading and card and card:IsVisible()) then return end
+  for _, f in ipairs({ UIParent:GetChildren() }) do
+    if f ~= card and f:IsVisible() and not f:IsForbidden() and f:GetFrameStrata() == "TOOLTIP" and not ours(f.GetOwner and f:GetOwner() or nil)
+      and (covers(f, card) or covers(f, card.welcome)) then
+      local n = f:GetName() or (f.GetDebugName and f:GetDebugName()) or "?"
+      if not namedOnce[n] then namedOnce[n] = true; ns.plog("camp hid tooltip " .. tostring(n)) end
+      f:Hide()
+    end
+  end
+end
+C_Timer.NewTicker(0.1, function() pcall(sweep) end)
 for _, n in ipairs({ "GameTooltip", "EmbeddedItemTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
   local tip = _G[n]
   if tip and tip.HookScript then
