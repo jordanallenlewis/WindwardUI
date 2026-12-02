@@ -249,6 +249,7 @@ local function euiSize(c, k)
   if _G._ECHAT_RefreshAll then pcall(_G._ECHAT_RefreshAll) end
 end
 -- the chat, and every frame drawn where it is (its panel, tabs, input box and sidebar hang from the screen, not from it)
+local function CHATTY(n) return n:find("^ChatFrame") or n:find("^GeneralDock") or n:find("Chat") or n:find("^QuickJoin") end
 local function chatFrames()
   local f = _G.ChatFrame1
   local list = { f, _G.GeneralDockManager, _G.ChatFrame1EditBox }
@@ -260,6 +261,9 @@ local function chatFrames()
   for _, c in ipairs({ UIParent:GetChildren() }) do
     pcall(function()
       if c:IsForbidden() or not c:IsVisible() or c:GetFrameStrata() == "TOOLTIP" then return end
+      -- the chat's own: EllesmereUI's are nameless; anything else with a name is not the chat's (the ring can lie inside)
+      local n = c:GetName()
+      if n and not CHATTY(n) then return end
       local cl, cb, cw, ch = c:GetRect()
       if not cl then return end
       local s = c:GetEffectiveScale()

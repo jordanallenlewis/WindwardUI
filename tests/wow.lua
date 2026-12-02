@@ -1,8 +1,10 @@
 -- Just enough of the game to load the whole addon and walk through its window, outside the game.
 local timers, events = {}, {}
 local meta = {}
+ALL = {}
 local function object(kind, name, parent)
   local o = setmetatable({ _kind = kind, _name = name, _parent = parent, _shown = true, _scripts = {}, _w = 100, _h = 40, _points = {}, _text = "" }, meta)
+  ALL[#ALL + 1] = o
   if name then _G[name] = o end
   if parent then
     parent._children = parent._children or {}
@@ -155,3 +157,5 @@ function UnitLevel() return 10 end
 function GetMaxPlayerLevel() return 60 end
 function GetCursorPosition() return 0, 0 end
 function UnitIsDeadOrGhost() return false end
+-- for tests/world.lua, which plays the game on top of this
+WOW = { M = M, meta = meta, object = object, events = events }

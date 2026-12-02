@@ -152,7 +152,9 @@ stage.turn = turn
 -- in. A second move before the first is done takes its place. Instant where fading cannot be seen or cannot be done:
 -- not shown, out of sight already, in a fight, or with no timer (the tests).
 stage.OUT, stage.IN = 0.09, 0.14
-local gliding = {}
+-- A second change of the same thing before the first is done is made with it, after it, under the same fade. Each glide has
+-- its own say, so two at once on one frame (a move and a new size) do not let it come back before both are made.
+local gliding, made = {}, 0
 function stage.glide(frames, apply, key)
   if type(frames) ~= "table" then return apply() end
   if frames.GetObjectType then frames = { frames } end
@@ -162,20 +164,40 @@ function stage.glide(frames, apply, key)
     -- all-or-nothing frames would blink: they move as they are
     if f and f.IsVisible and f:IsVisible() and not snap(f) and stage.own(f) > 0.05 and not stage.hidden(f) then seen[#seen + 1] = f end
   end
-  if #seen == 0 or (InCombatLockdown and InCombatLockdown()) or not (C_Timer and C_Timer.After) then
-    gliding[key] = nil
-    return apply()
-  end
   local g = gliding[key]
-  if g then g.apply = apply return end -- already on its way out: it moves to the newest place
-  g = { apply = apply, frames = seen }
+  if g then -- already on its way out: this is made too, after what was asked before
+    local before = g.apply
+    g.apply = function() before(); apply() end
+    for _, f in ipairs(seen) do
+      if not g.has[f] then g.has[f] = true; g.frames[#g.frames + 1] = f; stage.vote(f, g.reason, 0, stage.OUT) end
+    end
+    return
+  end
+  if #seen == 0 or (InCombatLockdown and InCombatLockdown()) or not (C_Timer and C_Timer.After) then return apply() end
+  made = made + 1
+  g = { apply = apply, frames = seen, has = {}, reason = "glide" .. made }
   gliding[key] = g
-  for _, f in ipairs(seen) do stage.vote(f, "glide", 0, stage.OUT) end
-  C_Timer.After(stage.OUT + 0.01, function()
+  for _, f in ipairs(seen) do g.has[f] = true; stage.vote(f, g.reason, 0, stage.OUT) end
+  -- made once all of it is out of sight (not on a clock: a frame can start its fade a moment late), or soon anyway
+  local since = GetTime()
+  local function done()
     gliding[key] = nil
-    pcall(g.apply)
-    for _, f in ipairs(g.frames) do stage.vote(f, "glide", nil, stage.IN) end
-  end)
+    local ok, err = pcall(g.apply)
+    if not ok and ns.plog then ns.plog("glide ERR " .. tostring(err)) end
+    for _, f in ipairs(g.frames) do stage.vote(f, g.reason, nil, stage.IN) end
+  end
+  local function out()
+    for _, f in ipairs(g.frames) do
+      local r = recs[f]
+      if r and r.now > 0.001 and not r.secret then return false end
+    end
+    return true
+  end
+  local wait
+  wait = function()
+    if out() or GetTime() - since > stage.OUT * 3 then done() else C_Timer.After(0.01, wait) end
+  end
+  C_Timer.After(stage.OUT, wait)
 end
 ns.glide = stage.glide
 

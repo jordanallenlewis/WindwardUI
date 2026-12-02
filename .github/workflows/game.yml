@@ -28,6 +28,7 @@ jobs:
         run: |
           pip install lupa==2.8
           python tests/run.py
+          python tests/scenes.py
           git config user.name "Jordan Allen Lewis"
           git config user.email "42820601+jordanallenlewis@users.noreply.github.com"
           git commit -am "WindwardUI ${{ steps.game.outputs.version }}: ready for game version ${{ steps.game.outputs.game }}"

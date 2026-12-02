@@ -89,6 +89,7 @@ local function along(f, b, y)
     if math.abs(m) > 1 and math.abs(d - m) < 3 then return true end
   end
 end
+local pending = {} -- on its way to a new place, under a fade: nothing else moves it meanwhile
 local function pin(f, ...)
   if lost[f] then return end
   local was = placed[f]
@@ -119,8 +120,9 @@ local function pin(f, ...)
   local p = placed[f]
   -- somewhere else than before, on the screen: there with a quick fade, not a jump
   if was and (was[1] ~= p[1] or was[3] ~= p[3] or math.abs((was[4] or 0) - (p[4] or 0)) > 1 or math.abs((was[5] or 0) - (p[5] or 0)) > 1) then
-    ns.glide(f, function() replace(f) end)
-  else
+    pending[f] = true
+    ns.glide(f, function() pending[f] = nil; replace(f) end)
+  elseif not pending[f] then
     replace(f)
   end
 end
@@ -279,10 +281,13 @@ local function fitTo(f, r, q)
   if math.abs(w0 - w) <= 1 and math.abs(h0 - h) <= 1 then return end
   local e = shrunk[f]
   if e then w0, h0 = e.w0, e.h0 end
-  shrunk[f] = { w0 = w0, h0 = h0 }
-  if math.abs(f:GetWidth() - w) > 1 then f:SetWidth(w) end
-  if math.abs(f:GetHeight() - h) > 1 then f:SetHeight(h) end
-  shrunk[f].w, shrunk[f].h = f:GetWidth(), f:GetHeight()
+  shrunk[f] = { w0 = w0, h0 = h0, w = w, h = h }
+  -- with the move, under the same quick fade (Stage.lua)
+  ns.glide(f, function()
+    if math.abs(f:GetWidth() - w) > 1 then f:SetWidth(w) end
+    if math.abs(f:GetHeight() - h) > 1 then f:SetHeight(h) end
+    if shrunk[f] then shrunk[f].w, shrunk[f].h = f:GetWidth(), f:GetHeight() end
+  end)
 end
 
 -- frames that already take up room: shown, of a sensible size, with something to see, and not ours to place
@@ -457,7 +462,7 @@ local function mmFit(f, q)
     local _, _, _, h = rect(f)
     if qb and h then k = math.max(0.7, math.min(1, (UIParent:GetHeight() - (qb + qh) - ns.margin() - 4 * ns.unit()) / (h * own / now))) end
   end
-  if math.abs(now - own * k) > 0.005 then f:SetScale(own * k) end
+  if math.abs(now - own * k) > 0.005 then ns.glide(f, function() f:SetScale(own * k) end) end
   mmGave = { own = own, gave = own * k }
 end
 local obsBefore
@@ -482,7 +487,7 @@ local function measure(dense)
     end
   end
   local big = ns.ask("chatBig") -- people are together
-  if big and s.chat then s.chat = { s.chat[1] * big[1], s.chat[2] * big[2] } end
+  if big and s.chat then s.chat, s.chatMiddle = { s.chat[1] * big[1], s.chat[2] * big[2] }, true end
   s.chatPad, s.shown = ns.chatPad(), { buffs = auraShown("buffs"), debuffs = auraShown("debuffs") }
   if C_AddOns.IsAddOnLoaded("EllesmereUIChat") and _G.ChatFrame1:GetLeft() then s.chatAt = { rect(_G.ChatFrame1) } end
   local ring = frameOf("ring")
@@ -769,7 +774,8 @@ local function follow()
           local p = placed[f]
           p[5] = p[5] + (y - b[2]) / ratio(f)
           b[2] = y
-          replace(f)
+          pending[f] = true
+          ns.glide(f, function() pending[f] = nil; replace(f) end)
         else
           waiting, still = waiting or GetTime(), false
         end

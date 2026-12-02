@@ -143,6 +143,13 @@ local function emote(token, who)
 end
 -- whoever has been greeted from here (or by hand) is not offered again
 local greeted = {}
+-- what the player has said or done, naming someone: greeted by hand
+local said = {}
+local function greetedBy(n)
+  if greeted[n] then return true end
+  for _, s in ipairs(said) do if s:find(n, 1, true) then greeted[n] = true return true end end
+  return false
+end
 -- the chat opens with a greeting written, and the player sends it (or not)
 local function say()
   local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
@@ -164,6 +171,7 @@ local function build()
   card:Hide()
   card:SetFrameStrata("MEDIUM")
   card:SetSize(400, 160)
+  card:SetClampedToScreen(true)
   card:EnableMouse(true)
   T.solidify(card, T.native(card))
   card.title = T.gameText(card, 19, C.title)
@@ -271,7 +279,7 @@ local function lay(state)
   card:Mark()
 end
 -- over the bottom of the screen, where it is free
-local putFor, fadeOf
+local putFor
 local function put()
   local W, H, u = UIParent:GetWidth(), UIParent:GetHeight(), ns.unit()
   local big = math.max(1, math.min(ns.UPTO, ns.readSize() / (15 * u)))
@@ -290,16 +298,13 @@ local function put()
     local fx, fy = ns.spot(x, y, w, h, card)
     if fx then x, y = fx, fy end
   end
-  -- somewhere else while it is shown: it comes up again there, softly, instead of jumping
-  local l = card:IsShown() and card:GetLeft()
-  if l and fadeOf and (math.abs(l * card:GetScale() - x) > 2 or math.abs(card:GetBottom() * card:GetScale() - y) > 2) then
-    card.level = 0
-    card:SetAlpha(0)
-    fadeOf:Show()
+  -- somewhere else while it is shown: a quick fade out, there, and in (Stage.lua), never a jump
+  local function there()
+    card:SetScale(s)
+    card:ClearAllPoints()
+    card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
   end
-  card:SetScale(s)
-  card:ClearAllPoints()
-  card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+  if card.applying then there() else ns.glide(card, there, "camp card") end
 end
 
 -- Sitting by the fire, the rest of the interface goes: only the chat and this card stay. Standing up or a fight brings it back.
@@ -375,7 +380,7 @@ local function watchArrivals(sitting, now)
   for n, a in pairs(arrived) do
     if not at or a.at > at then best, at = n, a.at end
   end
-  newcomer = best and at >= 0 and now - at <= GREET_FOR and now - arrived[best].seen <= GONE and not greeted[best] and best or nil
+  newcomer = best and at >= 0 and now - at <= GREET_FOR and now - arrived[best].seen <= GONE and not greetedBy(best) and best or nil
 end
 function ns.campNewcomer() return newcomer end
 function ns.campSeated() return card ~= nil and card.seated or false end
@@ -389,12 +394,11 @@ end
 local heard = CreateFrame("Frame")
 for _, e in ipairs({ "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_SAY", "CHAT_MSG_EMOTE" }) do pcall(heard.RegisterEvent, heard, e) end
 heard:SetScript("OnEvent", function(_, _, text, from)
-  if not arrived or type(text) ~= "string" or type(from) ~= "string" or issecretvalue and (issecretvalue(text) or issecretvalue(from)) then return end
+  if type(text) ~= "string" or type(from) ~= "string" or issecretvalue and (issecretvalue(text) or issecretvalue(from)) then return end
   local me = UnitName("player")
   if from ~= me and from:match("^([^%-]+)") ~= me then return end
-  for n in pairs(arrived) do
-    if text:find(n, 1, true) then greeted[n] = true end
-  end
+  said[#said + 1] = text
+  if #said > 40 then table.remove(said, 1) end
 end)
 
 -------------------------------------------------------------------------------
@@ -415,7 +419,7 @@ end
 local function eachAura(fn)
   local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
   if not get then return end
-  for i = 1, 40 do
+  for i = 1, 255 do
     local ok, a = pcall(get, "player", i, "HELPFUL")
     if not ok or type(a) ~= "table" then return end
     if plain(a.spellId) then fn(a) end
@@ -428,7 +432,7 @@ local function watchGifts(sitting, now)
     eachAura(function(a) had[a.spellId] = true end)
     return
   end
-  local known = book()
+  local known, new = book(), {}
   eachAura(function(a)
     local id = a.spellId
     if had[id] or GIFT[id] or NOT[id] or known[id] then return end
@@ -436,8 +440,9 @@ local function watchGifts(sitting, now)
     -- someone's spell, one's own food or drink: not the fire's
     if a.sourceUnit ~= nil and plain(a.sourceUnit) or a.isFromPlayerOrPlayerPet == true then return end
     known[id] = true
-    ns.plog("camp learned " .. tostring(plain(a.name) and a.name or "?") .. " " .. id)
+    new[#new + 1] = (plain(a.name) and a.name or "?") .. " " .. id
   end)
+  if #new > 0 then ns.plog(("camp learned %d: %s"):format(#new, table.concat(new, ", "):sub(1, 200))) end
 end
 -- what the fire has given that is still there
 local function gifts()
@@ -456,7 +461,7 @@ end
 -- In the middle of the card, however many there are (people can add to a fire): with picture, name and time while they
 -- fit in two lines; more than that, as small tiles with the time under the picture (the name on pointing at it), up to
 -- three lines, and how many more there are after that.
-local GIFT_Y, WIDE, GAP, LINE, TILE, TILE_H, TILE_GAP, MOST_LINES = -54, 364, 16, 30, 40, 44, 8, 3
+local GIFT_Y, WIDE, GAP, LINE, TILE, TILE_H, TILE_GAP, MOST_LINES, TIME = -54, 364, 16, 30, 40, 44, 8, 3, 46
 local function giftEntry(i)
   local e = card.gift[i]
   if e then return e end
@@ -466,6 +471,7 @@ local function giftEntry(i)
   e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   e.name = T.gameText(e, 14, C.plain)
   e.left = T.gameText(e, 13, C.quiet)
+  e.left:SetWidth(TIME)
   e:SetScript("OnEnter", function(self)
     if not (self.id and GameTooltip) then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -509,7 +515,7 @@ local function drawGifts(list, now)
   local widths = {}
   for i = 1, n do
     local e = card.gift[i]
-    widths[i] = 24 + 7 + e.name:GetStringWidth() + 6 + e.left:GetStringWidth()
+    widths[i] = 24 + 7 + e.name:GetStringWidth() + 6 + TIME
   end
   local lines = flow(widths, GAP)
   local named = #lines <= 2
@@ -540,9 +546,11 @@ local function drawGifts(list, now)
           e.name:ClearAllPoints()
           e.name:SetPoint("LEFT", e.icon, "RIGHT", 7, 0)
           e.left:SetPoint("LEFT", e.name, "RIGHT", 6, 0)
+          e.left:SetJustifyH("LEFT")
         else
           e.icon:SetPoint("TOP")
           e.left:SetPoint("TOP", e.icon, "BOTTOM", 0, -2)
+          e.left:SetJustifyH("CENTER")
         end
         e:ClearAllPoints()
         e:SetPoint("TOPLEFT", card, "TOPLEFT", x, y)
@@ -559,7 +567,8 @@ local function drawGifts(list, now)
   if card.more then card.more:SetShown(shown < n) end
   return n > 0 and #lines * lineH + 2 or 0
 end
-local function show(state, f)
+local show
+function show(state, f)
   if not card then build() end
   local now, t = GetTime(), TITLES[state]
   local left = state == "warming" and f.warm or f.benefit
@@ -572,12 +581,22 @@ local function show(state, f)
     else s = "" end
   end
   local given = gifts()
+  if GetTime() - namesAt > 4 then names, namesAt = people(names), GetTime() end -- a row that can be read
+  local shape = ("%s %d %d"):format(tostring(state == "near"), #names, #given)
+  if card.shape ~= shape and not card.applying and card:IsVisible() and card:GetAlpha() > 0.05 then
+    ns.glide(card, function()
+      card.applying, card.shape = true, shape
+      show(state, f)
+      card.applying = false
+    end, "camp card")
+    return
+  end
+  card.shape = shape
   if #given > 0 and state ~= "warming" then s = "" end -- the times are with the gifts
   card.note:SetText(s)
   card.bar:SetShown(state == "warming" and left ~= nil)
   card.back:SetShown(state == "warming" and left ~= nil)
   if state == "warming" and left then card.bar:SetWidth(math.max(1, 364 * math.min(1, math.max(0, 1 - left / 60)))) end
-  if GetTime() - namesAt > 4 then names, namesAt = people(names), GetTime() end -- a row that can be read
   local picked = false
   for _, n in ipairs(names) do picked = picked or n == card.who end
   if not picked then card.who = names[1] end
@@ -606,7 +625,7 @@ local function show(state, f)
     card.welcome:SetText(ns.livePad() and ("Welcome %s   (Y)"):format(newcomer) or ("Welcome %s"):format(newcomer))
     card.welcome:SetWidth(math.max(200, (card.welcome:GetFontString() and card.welcome:GetFontString():GetStringWidth() or 160) + 40))
   end
-  card.welcome:SetShown(newcomer ~= nil)
+  T.fadeShown(card.welcome, newcomer ~= nil)
   card.hint:SetText(not ns.livePad() and "" or card.seated and "D-pad: choose    A: do it"
     or card.focus and "D-pad: choose    A: do it    B: done" or "Hold Y to greet someone")
   card:Mark()
@@ -631,7 +650,6 @@ local function over()
 end
 local fade = CreateFrame("Frame")
 fade:Hide()
-fadeOf = fade
 fade:SetScript("OnUpdate", ns.guard("camp", function(self, dt)
   local to = card.want and 1 or 0
   card.level = to > card.level and math.min(to, card.level + dt * 6) or math.max(to, card.level - dt * 5)

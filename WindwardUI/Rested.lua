@@ -78,14 +78,23 @@ ns.answer("restedSize", function()
   end
   return { f:GetWidth(), f:GetHeight() }, at
 end)
+-- where it goes; somewhere else than before: there with a quick fade (Stage.lua)
+local at
+f:SetClampedToScreen(true)
 local function place()
   local r = ns.lastOut and ns.lastOut.rested
-  f:ClearAllPoints()
-  if r then f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", r[1], r[2]) return end
   local b = bar()
-  if b and b:GetBottom() and b:GetBottom() > UIParent:GetHeight() / 4 then f:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", 0, -8 * ns.unit())
-  elseif b then f:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", 0, 8 * ns.unit())
-  else f:SetPoint("TOP", UIParent, "TOP", 0, -ns.margin()) end
+  local p
+  if r then p = { "BOTTOMLEFT", UIParent, "BOTTOMLEFT", r[1], r[2] }
+  elseif b and b:GetBottom() and b:GetBottom() > UIParent:GetHeight() / 4 then p = { "TOPRIGHT", b, "BOTTOMRIGHT", 0, -8 * ns.unit() }
+  elseif b then p = { "BOTTOMRIGHT", b, "TOPRIGHT", 0, 8 * ns.unit() }
+  else p = { "TOP", UIParent, "TOP", 0, -ns.margin() } end
+  if at and at[1] == p[1] and at[2] == p[2] and math.abs(at[4] - p[4]) < 0.5 and math.abs(at[5] - p[5]) < 0.5 and f:GetNumPoints() > 0 then return end
+  at = p
+  ns.glide(f, function()
+    f:ClearAllPoints()
+    f:SetPoint(p[1], p[2], p[3], p[4], p[5])
+  end, "rested")
 end
 local drawing = ns.guard("rested", function() draw(); place() end)
 ns.hear("arranged", drawing)

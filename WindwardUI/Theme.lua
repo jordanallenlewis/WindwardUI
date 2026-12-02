@@ -171,7 +171,39 @@ local function gameButton(parent, label, w, onClick)
   function b:Mark(on) if on then self:LockHighlight() else self:UnlockHighlight() end end
   return b
 end
+-- Shown and hidden with a quick fade, never at once (Stage.lua's speeds): for WindwardUI's own frames, which set how
+-- visible they are themselves.
+local fading, fader = {}, nil
+local function fadeShown(f, on)
+  local to = on and 1 or 0
+  if not on and not f:IsShown() then f.fadeTo = 0 return end
+  if f.fadeTo == to and (not on or f:IsShown()) then return end
+  if on and not f:IsShown() then
+    f.fadeAt = 0
+    f:SetAlpha(0)
+    f:Show()
+  end
+  f.fadeTo, f.fadeAt = to, f.fadeAt or 1
+  fading[f] = true
+  if not fader then
+    fader = CreateFrame("Frame")
+    fader:SetScript("OnUpdate", function(self, dt)
+      for g in pairs(fading) do
+        local a = g.fadeTo > g.fadeAt and math.min(1, g.fadeAt + dt / 0.14) or math.max(0, g.fadeAt - dt / 0.09)
+        g.fadeAt = a
+        g:SetAlpha(a)
+        if a == g.fadeTo then
+          fading[g] = nil
+          if a == 0 then g:Hide() end
+        end
+      end
+      if not next(fading) then self:Hide() end
+    end)
+  end
+  fader:Show()
+end
 local T = ns.theme
+T.fadeShown = fadeShown
 T.REG, T.BOLD, T.HEAD, T.strings = REG, BOLD, HEAD, strings
 T.tint, T.art, T.shape, T.text, T.rule, T.card, T.button, T.glass, T.solidify = tint, art, shape, text, rule, card, button, glass, solidify
 T.native, T.gameFont, T.gameText, T.gameButton = native, gameFont, gameText, gameButton

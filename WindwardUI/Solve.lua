@@ -153,6 +153,12 @@ function ns.solve(W, H, M, s, keep, want)
   if s.chatAt then -- another addon holds the chat in place: work around it
     reserve(s.chatAt[1] - pad[1], s.chatAt[2] - pad[2], s.chatAt[3] + pad[1] + pad[3], s.chatAt[4] + pad[2] + pad[4])
     chatR, chatTop = s.chatAt[1] + s.chatAt[3] + pad[3], s.chatAt[2] + s.chatAt[4] + pad[4]
+  elseif s.chat and s.chatMiddle then -- people are together by a fire: the chat is the middle of things (Chat.lua)
+    local w = math.min(s.chat[1], W - 2 * X - pad[1] - pad[3])
+    local x, y = W / 2 - w / 2, M + pad[2]
+    out.chat = { x, y, w, s.chat[2] }
+    reserve(x - pad[1], y - pad[2], w + pad[1] + pad[3], s.chat[2] + pad[2] + pad[4])
+    chatR, chatTop = x + w + pad[3], y + s.chat[2] + pad[4]
   elseif s.chat then
     local x, y = X + pad[1], M + pad[2]
     local w = math.max(H / 4, math.min(s.chat[1], ringL - GAP - pad[3] - x))

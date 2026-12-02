@@ -38,6 +38,7 @@ local PILL = 42
 -- button itself is 60% of the line it stands in, so it sits inside the pill with room above and below, like the word.
 local FILL, GLYPH = 0.52, 0.6 / 0.52
 pill:SetSize(110, PILL)
+pill:SetClampedToScreen(true)
 pill:Hide()
 T.native(pill)
 local btn = pill:CreateTexture(nil, "ARTWORK")
@@ -46,12 +47,7 @@ btn:SetPoint("CENTER", pill, "LEFT", 8 + PILL * GLYPH * FILL / 2 + 6, 0)
 local letter = T.gameText(pill, 24, C.title)
 letter:SetPoint("LEFT", pill, "LEFT", 15, 0)
 local word = T.gameText(pill, 22, C.plain)
--- it is there without drawing the eye: a short fade in, and then it stands still
-local come = pill:CreateAnimationGroup()
-local soft = come:CreateAnimation("Alpha")
-soft:SetFromAlpha(0)
-soft:SetToAlpha(1)
-soft:SetDuration(0.15)
+-- it is there without drawing the eye: it comes and goes with a short fade, and stands still meanwhile
 
 local modified = ns.modifier
 local function ask(fn, ...) return fn and fn(...) or false end
@@ -128,26 +124,30 @@ local function draw()
   if on then what, unit, near = ns.promptFor(look()) end
   if what == "Attack" and not pad then what = nil end
   if not (what and near) then -- too far: the press would do something else
-    if pill:IsShown() then pill:Hide() end
+    T.fadeShown(pill, false)
     return
   end
   local ok, alt
   if pad then ok, alt = icon(btn, "PAD3") end
-  btn:SetShown(ok or false)
-  letter:SetText(ok and "" or alt or k or "X")
-  word:SetText(what)
-  local x = ok and math.ceil(14 + PILL * GLYPH * FILL + 9) or 15 + math.ceil(letter:GetStringWidth()) + 10
-  if word.at ~= x then
-    word.at = x
-    word:SetPoint("LEFT", pill, "LEFT", x, 0)
-  end
-  pill:SetWidth(x + word:GetStringWidth() + 16)
+  local said = ok and "" or alt or k or "X"
   local p = plateOf(unit)
   -- larger where a screen is small for the distance (22, 18: the text in it)
   local u = math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / 22))
-  if math.abs(pill:GetScale() - u) > 0.001 then pill:SetScale(u) end
   local side = p and sideOf(p)
-  if shownFor ~= (p or pill) or shownSide ~= side or not pill:IsShown() then
+  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(side) }, " ")
+  if key == pill.key and pill.fadeTo == 1 then return end
+  local function fill()
+    pill.key = key
+    btn:SetShown(ok or false)
+    letter:SetText(said)
+    word:SetText(what)
+    local x = ok and math.ceil(14 + PILL * GLYPH * FILL + 9) or 15 + math.ceil(letter:GetStringWidth()) + 10
+    if word.at ~= x then
+      word.at = x
+      word:SetPoint("LEFT", pill, "LEFT", x, 0)
+    end
+    pill:SetWidth(x + word:GetStringWidth() + 16)
+    if math.abs(pill:GetScale() - u) > 0.001 then pill:SetScale(u) end
     shownFor, shownSide = p or pill, side
     pill:ClearAllPoints()
     if p then
@@ -157,10 +157,9 @@ local function draw()
       pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12 / u)
     end
   end
-  if not pill:IsShown() then
-    pill:Show()
-    come:Play()
-  end
+  -- something else to say, or over someone else: with a quick fade, not a jump
+  if pill.fadeTo == 1 and pill:IsVisible() then ns.glide(pill, fill, "prompt") else fill() end
+  T.fadeShown(pill, true)
 end
 C_Timer.NewTicker(0.1, ns.guard("prompt", draw))
 
@@ -216,9 +215,9 @@ C_Timer.NewTicker(0.05, ns.guard("prompt", function()
     if not on then return end
     build()
   end
-  if keys:IsShown() ~= on then
-    if on then putKeys() end
-    keys:SetShown(on)
+  if (keys.fadeTo or 0) ~= (on and 1 or 0) then
+    if on and not keys:IsShown() then putKeys() end
+    T.fadeShown(keys, on)
   end
 end))
 ns.answer("promptOn", ns.promptOn)
