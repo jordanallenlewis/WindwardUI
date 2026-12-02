@@ -1,6 +1,14 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "4.0.0", "December 2, 2026", {
+    "WindwardUI now looks after your other addons instead of doing their jobs. It finds them, sets them up to work together, and places their frames for the screen you are on.",
+    "Frames of EllesmereUI, OpenMap Minimap, Spoken and Shortest Path Forever are placed the way their own movers would: their saved position is written and the addon puts the frame there. Nothing is held in place while you play.",
+    "Turning arranging off puts every frame back where its addon had it.",
+    "Autopilot now also sets up Lucid (the interface fades until you need it), Embers (a quiet moment at a campfire) and Forever Interact (marks what you can use nearby).",
+    "With EllesmereUI, WindwardUI has its own section in EllesmereUI's options.",
+    "Removed, because another addon does it better: fonts (EllesmereUI), the XP bar and rested experience (Better Forever XP), chat hiding and growing (EllesmereUI Chat), the plain minimap (OpenMap Minimap), the focused quest (Questie), campfires (Embers), the button to press (Forever Interact), the route on the map (Shortest Path Forever does it itself), fading in inns (Lucid), larger windows and making room for them.",
+  } },
   { "3.1.1", "December 2, 2026", {
     "Fixed: with a controller, item tooltips at a shop or in the bags flickered. They stay where the game puts them.",
     "Fixed: the campfire card could say you received the camp's gifts right after a fight.",

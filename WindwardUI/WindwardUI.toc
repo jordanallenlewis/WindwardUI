@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: WindwardUI
-## Notes: Change screens, not settings. Arranges your interface for any screen size and aspect ratio, around your other addons. /windward
+## Notes: Your addons, together. Sets them up to work as one and places their frames for any screen. /windward
 ## Author: jordanallenlewis
-## Version: 3.1.1
+## Version: 4.0.0
 ## X-Curse-Project-ID: 1845112
 ## IconTexture: Interface\AddOns\WindwardUI\Media\leaf
 ## AddonCompartmentFunc: WindwardUI_Toggle

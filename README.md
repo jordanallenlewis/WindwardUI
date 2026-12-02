@@ -1,44 +1,32 @@
 <p align="center"><img src="docs/hero.png" alt="WindwardUI: change screens, not settings"></p>
 
-**Simple. Dynamic. Immersive.** WindwardUI is a World of Warcraft Forever addon that arranges, scales and spaces your interface for the screen you are on. Ultrawide monitor, 4K TV, laptop, tablet stream or handheld: the same interface, in place, every time.
+**Your addons, together.** WindwardUI is a World of Warcraft Forever addon that looks after the addons you already have. It finds them, sets them up to work as one, and places their frames for the screen you are on: ultrawide monitor, 4K TV, laptop, tablet stream or handheld.
+
+It draws nothing of its own while you play. Every bar, frame, map and bag is another addon's, set up through that addon's own settings.
 
 ![The same interface on four aspect ratios](docs/shapes.png)
 
 ## What it does
 
-- **Arranges itself.** Positions come from the screen's size and aspect ratio, not from saved coordinates. Buffs, boss frames, raid frames, damage meters, minimap, tooltip, loot rolls and alerts each get a free place, with the same margin on every side.
-- **Remembers every screen.** Each resolution keeps its own margin, interface size and layout, and gets it back when the game is on that screen again. Made for one PC that streams to many devices with Moonlight, Sunshine or Steam Link.
-- **Works around your other addons.** It knows EllesmereUI, OpenMap Minimap, Spoken and Shortest Path Forever, and the default interface. Frames it does not know are treated as occupied space.
-- **Makes room for windows.** What an open shop, bag or map would cover steps out of sight until it closes, and item tooltips go beside it.
-- **Share a layout as a code.** One short line of text. Whoever pastes it gets your layout, fitted to their screen.
-- **Leaves your settings alone.** Unless you turn on Autopilot, no other addon's settings are written. Positions and Edit Mode never are. Turn it off, reload, and everything is back where you had it.
-- **Watches the result.** A frame that appears later and lands on something is arranged around. Where there is no room for both, what can be missed steps aside.
-- **Easy on the eyes.** With Autopilot, the size of the interface and its text follows the size of the screen and how far away it is looked at from, measured in minutes of arc. Phones, iPhone Duo, handhelds, tablets, laptops, monitors and TVs; where there is less room, what can be missed steps aside.
-- **Survives updates.** Your layout stays as it is when the addon is updated, and a copy of your settings is made before they change.
+- **Places every addon's frames for this screen.** Positions come from the screen's size and aspect ratio and from what is on it. EllesmereUI's bars and unit frames, OpenMap Minimap, Spoken and Shortest Path Forever are placed the way their own movers would: their saved position is written and the addon puts the frame there.
+- **Remembers every screen.** Each resolution keeps its own margin, interface size and layout. Made for one PC that streams to many devices with Moonlight, Sunshine or Steam Link.
+- **Sets your addons up to work together** (Autopilot). One press, and it can be taken back value by value.
+- **Never fights another addon.** Nothing is held in place while you play. Frames linked to each other in EllesmereUI's Unlock Mode keep following each other, and nothing is written while Unlock Mode is open.
+- **Gives everything back.** Turn arranging off and every frame goes back where its addon had it.
+- **Easy on the eyes.** With Autopilot, the size of the interface follows the size of the screen and how far away it is looked at from.
+- **Share a layout as a code.** Whoever pastes it gets your layout, fitted to their screen.
 
 ## Autopilot
 
-New to the game, or not picky? The first login asks one question. One press turns on every extra and the addons below, and gives them settings that work well together, on any screen, with controller or keyboard. Addons you install later are set up too. One press takes it all back.
+The first login asks one question. One press turns on the addons below that are installed and gives them settings that work well together, on any screen, with controller or keyboard. Addons you install later are set up too. One press takes it all back.
 
-It uses EllesmereUI, Questie, Shortest Path Forever, OpenMap, OpenMap Minimap, Spoken, Dialogue UI, Better Forever XP, Leatrix Plus, and Baganator with a controller. None of them is included: each is its author's own work, installed and updated from its own page. Addons cannot install other addons, so the page lists what is missing.
+EllesmereUI, Questie, Shortest Path Forever, OpenMap, OpenMap Minimap, Spoken, Dialogue UI, Better Forever XP, Leatrix Plus, Lucid, Embers, Forever Interact, and Baganator with a controller. None of them is included: each is its author's own work, installed and updated from its own page. Addons cannot install other addons, so the page lists what is missing.
 
-## Extras
+WindwardUI does not do what one of these does already. Before something new is added to WindwardUI, the question is whether an addon does it, or nearly does it; then that addon is set up, or helped.
 
-Out of the box it only arranges. Everything below is an extra, off until you turn it on:
+## With EllesmereUI
 
-- Rest: in inns and cities, buffs and what is for a fight fade away while nothing is going on
-- Campfires: a warm light and embers while sitting works, a countdown, a chat that grows for as long as you sit, and the people around one press away
-- The minimap as a plain picture: its frame and buttons only while the mouse is on it (with OpenMap Minimap)
-- How much rested experience there is, in percent, at the XP bar
-- The XP bar on the top edge: Better Forever XP's, or EllesmereUI's
-- With a controller: only the focused quest on the right, and a map button that opens the full-screen map with a cursor
-- The button to press (the interact key with a keyboard), over whoever or whatever it is for; with a controller also a list of what the buttons do while LB + RB are held
-- With a controller: larger shop, bank, mail, trainer and bag windows, and Baganator's bags for as long as the controller interface is on
-- With a controller: Shortest Path Forever's route on OpenMap's full-screen map
-- With a controller: hold X to sheathe or draw the weapon
-- Hide or show the chat: hold B, `/windward hide`, or a key of your choice
-- Fonts: typeface, size, outline and color for each kind of game text
-- Follow the device in use: switch between the keyboard and controller interface by picking one up
+WindwardUI has its own section in EllesmereUI's options: arrange for this screen, sizes for your eyes, arrange now, and Autopilot.
 
 ## The options window
 
@@ -48,7 +36,6 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 | --- | --- |
 | ![Home](docs/home.png) | ![Screens](docs/screens.png) |
 | ![Layout](docs/layout.png) | ![Elements](docs/elements.png) |
-| ![Fonts](docs/fonts.png) | ![Share](docs/share.png) |
 
 ## Install
 
@@ -65,10 +52,7 @@ From [CurseForge](https://www.curseforge.com/wow/addons/windwardui), or download
 | `/windward margin 40` | Distance from the screen edges, for TVs that cut them off |
 | `/windward restore` | Settings from before the last update |
 | `/windward autopilot` | The Autopilot page |
-| `/windward hide` | Hide or show the chat |
 | `/windward welcome` | The first question again |
-| `/windward fire` | What a campfire looks like |
-| `/windward rest on` | Fade combat elements in inns and cities |
 | `/windward help` | All commands |
 
 ## Streaming to other devices
@@ -80,7 +64,7 @@ An iPhone, iPhone Duo or iPad is recognized by its own resolution, and its camer
 ## Good to know
 
 - Nothing moves in combat. What a fight held back is done when it ends.
-- EllesmereUI's chat and Edit Mode's own unit frames and action bars stay where you put them. The rest is arranged around them.
+- Edit Mode's own unit frames and action bars stay where you put them. The rest is arranged around them.
 - On narrow screens (4:3) with a crowded interface there may not be room for everything. What comes and goes, like the speech panel, then covers as little as possible.
 - Tested in the game at 1920x1080, 2560x1440, 2560x1600, 3440x1440 and 3840x2160 with controller and keyboard, at 1366x768 with a keyboard, and once with nothing but the default interface. Other shapes are checked by the tests. Raids and other full interface addons have had little testing in the game. Reports are welcome: `/windward`, Bug report.
 
