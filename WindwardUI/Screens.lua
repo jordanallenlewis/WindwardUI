@@ -105,6 +105,7 @@ local function leave()
   if type(was.auto) == "number" and db.sizeWas and math.abs(UIParent:GetScale() - was.auto) < 0.01 then setScale(db.sizeWas) end
   db.sized, db.sizeWas = nil, nil
 end
+local SIZING = 2 -- 2: EllesmereUI's chat is fitted to the screen and no longer holds the size down
 local tries = 0
 local function auto()
   if not active() or InCombatLockdown() then return end
@@ -112,7 +113,8 @@ local function auto()
   if s.scale or WindwardUIDB.baseScale then return end
   if s.auto == false then return leave() end
   local d, w, h = ns.thisDevice(), physical()
-  local for_ = ("%s %.1f %d %s"):format(d.kind, d.diag, d.cm, ns.livePad() and "pad" or "kbm")
+  -- SIZING: raised when what decides the size changes, so that sizes worked out before are worked out again
+  local for_ = ("%s %.1f %d %s s%d"):format(d.kind, d.diag, d.cm, ns.livePad() and "pad" or "kbm", SIZING)
   if not s.auto or s.autoFor ~= for_ then
     -- nothing has been arranged yet: too early to say what fits
     if not ns.ask("ready") then
