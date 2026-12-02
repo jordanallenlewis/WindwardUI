@@ -86,10 +86,11 @@ local TITLES = {
 }
 -- who is near: other players whose name is seen
 local MANYPEOPLE = 4
-local function people(before)
+local function people(before, most)
   local t, had = {}, {}
+  most = most or MANYPEOPLE
   local function add(u)
-    if #t >= MANYPEOPLE or not UnitExists(u) or not UnitIsPlayer(u) or UnitIsUnit(u, "player") or not UnitIsFriend("player", u) then return end
+    if #t >= most or not UnitExists(u) or not UnitIsPlayer(u) or UnitIsUnit(u, "player") or not UnitIsFriend("player", u) then return end
     local n = UnitName(u)
     if type(n) ~= "string" or issecretvalue and issecretvalue(n) or had[n] then return end
     had[n] = true
@@ -187,6 +188,10 @@ local function build()
     end
   end
   card.names, card.whoShown, card.row = {}, {}, 2
+  -- someone who has just come to the fire: one press to welcome them
+  card.welcome = T.gameButton(card, "", 240, function() ns.campGreet() end)
+  card.welcome:SetPoint("TOP", card, "BOTTOM", 0, -6)
+  card.welcome:Hide()
   -- how to reach it with a controller, said on it
   card.hint = T.gameText(card, 13, C.quiet)
   card.hint:SetPoint("BOTTOMLEFT", 18, 10)
@@ -296,6 +301,33 @@ end
 
 local mem, was = {}, nil
 local names, namesAt = {}, -99
+-- who was at the fire when one sat down, and who came after: the last of those can be welcomed with one press
+local known, knownAt, newcomer = nil, -99, nil
+local GREET_FOR = 20
+local function watchArrivals(sitting, now)
+  if not sitting then known, newcomer = nil, nil return end
+  if now - knownAt < 1.5 then return end
+  knownAt = now
+  local here = people(nil, 40)
+  if not known then
+    known = {}
+    for _, n in ipairs(here) do known[n] = true end
+    return
+  end
+  for _, n in ipairs(here) do
+    if not known[n] then
+      known[n] = true
+      newcomer = { name = n, untilAt = now + GREET_FOR }
+    end
+  end
+  if newcomer and now > newcomer.untilAt then newcomer = nil end
+end
+function ns.campNewcomer() return newcomer and newcomer.name or nil end
+function ns.campGreet()
+  if not newcomer then return end
+  emote("WELCOME", newcomer.name)
+  newcomer = nil
+end
 local function show(state, f)
   if not card then build() end
   local now, t = GetTime(), TITLES[state]
@@ -333,6 +365,11 @@ local function show(state, f)
   if card.row == 1 and #whoShown == 0 then card.row, at = 2, 1 end
   card.near:SetText(#names == 0 and "No one near yet" or "")
   card.near:SetShown(#names == 0)
+  if newcomer then
+    card.welcome:SetText(ns.livePad() and ("Welcome %s   (Y)"):format(newcomer.name) or ("Welcome %s"):format(newcomer.name))
+    card.welcome:SetWidth(math.max(200, (card.welcome:GetFontString() and card.welcome:GetFontString():GetStringWidth() or 160) + 40))
+  end
+  card.welcome:SetShown(newcomer ~= nil)
   card.hint:SetText(not ns.livePad() and "" or card.focus and "D-pad: choose    A: do it    B: done"
     or "Hold Y to greet someone")
   card:Mark()
@@ -382,6 +419,7 @@ local function work()
   goal = state and LIGHT[state] or 0
   if goal > 0 or swell > 0 then light:Show() end
   local sitting = state == "warming" or state == "fireside" or state == "blessed"
+  watchArrivals(sitting, now)
   ns.emit("social", sitting)
   fireFade(sitting and not InCombatLockdown())
   if not state then saying, saidUntil = nil, 0 end
@@ -418,9 +456,11 @@ local function work()
   -- what is not seen takes no clicks
   for _, b in ipairs(card.buttons) do b:EnableMouse(want) end
   for _, b in ipairs(card.people) do b:EnableMouse(want) end
+  card.welcome:EnableMouse(want)
   card:EnableMouse(want)
 end
 ns.answer("campBlessed", function() return was == "blessed" end)
+ns.answer("campNewcomer", ns.campNewcomer)
 C_Timer.NewTicker(0.25, ns.guard("camp", work))
 
 -- to look at it anywhere: /windward fire

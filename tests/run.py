@@ -545,6 +545,13 @@ def camp():
     for i in range(10):
         check(all(at(203 + i * 60 + k, warm=True, benefit=7060 + i * 60) == "fireside" for k in range(0, 60, 5)), "camp: received again every minute is no news")
     check(mem[0].renewed, "camp: renewed")
+    # the chat by the fire: a share of any screen, lines that stay readable on very wide ones, never smaller than it was
+    for W, H in ((1600, 1200), (2133, 1200), (2800, 1200), (4267, 1200), (900, 1200), (1200, 1200)):
+        room = H - 60
+        kw, kh, kt = ns.chatCentred(500, 250, W, room)
+        cw = 500 * kw
+        check(cw <= W * 0.56 + 1 and cw <= room * 1.25 + 1 and kw >= 1 and kh >= 1 and 1 <= kt <= 1.45, f"camp: chat at {W}x{H}")
+        check(250 * kh <= room * 0.45 + 1 or kh == 1, f"camp: chat height at {W}x{H}")
     check(at(1000, dead=True, warm=True) is None, "camp: dead")
     mem[0] = L.table() # a fire without a camp: the minute ends with nothing
     check(at(0, near=True) == "near" and at(1, warm=61, near=True) == "warming" and at(60, warm=61, near=True) == "warming", "camp: bare fire")

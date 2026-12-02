@@ -125,7 +125,14 @@ end))
 local f = CreateFrame("Frame", nil, UIParent)
 f:SetScript("OnGamePadButtonDown", ns.guard("buttons", function(_, b)
   press = press + 1
+  if not InCombatLockdown() then f:SetPropagateKeyboardInput(true) end
   if not livePad() then return end
+  -- someone has just come to the fire: Y welcomes them, and only that
+  if b == "PAD4" and not InCombatLockdown() and ns.ask("campNewcomer") then
+    f:SetPropagateKeyboardInput(false)
+    ns.campGreet()
+    return
+  end
   local both = isDown("PADLSHOULDER") and isDown("PADRSHOULDER")
   if b == "PAD3" and ns.on("sheathe") and not InCombatLockdown() then
     held(b, function() if not InCombatLockdown() then ns.sheathe() end end)
