@@ -209,7 +209,7 @@ def autopilot():
     g.fire("PLAYER_LOGOUT")
     addons = g.EllesmereUIDB.profiles.A.addons
     check(addons.EllesmereUINameplates.friendlyNPCNameSize == 17 and addons.EllesmereUIChat.chat.bgAlpha == 1, "autopilot: later settings")
-    check(g.WindwardUIDB.starter.done.EllesmereUI == 3 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
+    check(g.WindwardUIDB.starter.done.EllesmereUI == 4 and g.WindwardUIDB.starter.cvarRev == 3, "autopilot: not noted as done")
 
 
 

@@ -48,7 +48,7 @@ local CVAR_REV = 3
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
 -- rev: since when; what an addon has had already is not written again
-local REV = { EllesmereUI = 3, Embers = 2 }
+local REV = { EllesmereUI = 4, Embers = 2, OpenMapMinimap = 2, ShortestPathForever = 2 }
 local function set(addon, var, path, value, new, rev, when) W[#W + 1] = { addon, var, path, value, new, rev or 1, when } end
 local function had(st, addon)
   local d = st.done[addon]
@@ -71,7 +71,7 @@ for k, n in pairs({ OBJECT = "object", EVENT = "event", LOOT = "loot", INTERACT 
   set("Questie", q, { "profiles", "*", "ICON_" .. k }, "Interface\\Addons\\Questie\\Icons\\" .. n .. ".blp")
 end
 set("Questie", q, { "global", "tutorialObjectiveTypeChosen" }, true, true)
-for k, v in pairs({ focusedQuest = true, journey = true, journeyTracker = true, followRoads = true, minimapPins = true, mapPinRoutes = true }) do
+for k, v in pairs({ focusedQuest = true, journey = true, followRoads = true, minimapPins = true, mapPinRoutes = true }) do
   set("ShortestPathForever", "ShortestPathForeverDB", { k }, v, true)
 end
 for k, v in pairs({ padView = true, padMap = false, reopenView = "player", zoneLevels = true, minimap = true }) do
@@ -80,6 +80,14 @@ end
 for k, v in pairs({ shape = "square", size = 250, addonButtonsOpen = false, roundLayoutVersion = 1 }) do
   set("OpenMapMinimap", "OpenMapMinimapDB", { k }, v, true)
 end
+-- a plain map: no place name, no coordinates, no column of buttons (what matters, mail and the queue, still shows)
+set("OpenMapMinimap", "OpenMapMinimapDB", { "showCoordinates" }, false, nil, 2)
+set("OpenMapMinimap", "OpenMapMinimapDB", { "showLocationBar" }, false, nil, 2)
+for w in ("stock:clock stock:calendar stock:daynight stock:tracking stock:compartment control:addons control:calculator"):gmatch("%S+") do
+  set("OpenMapMinimap", "OpenMapMinimapDB", { "hiddenWidgets", w }, true, true, 2)
+end
+-- the route is drawn on the map and the arrow; the tracker keeps to quests
+set("ShortestPathForever", "ShortestPathForeverDB", { "journeyTracker" }, false, true, 2)
 local s = "SpokenSettings"
 set("Spoken", s, { "global", "Welcomed" }, true, true)
 set("Spoken", s, { "profiles", "*", "Contribute", "HideFeedback" }, true, true)
@@ -112,6 +120,20 @@ for k in ("primary secondary health"):gmatch("%S+") do
   set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", k, "visibility" }, "in_combat")
 end
 set(E, EV, { "profiles", A, "addons", "EllesmereUIResourceBars", "castBar", "gamepadHide" }, true)
+-- buffs and debuffs centred under the top edge, as they hang from it; the icons grow from the middle
+for _, key in ipairs({ "PAB_Buffs", "PAB_Debuffs" }) do
+  for _, at in ipairs({ { "unlockAnchors", key }, { "profiles", A, "unlockLayout", "anchors", key } }) do
+    local function anchor(k, v) local p = { unpack(at) } p[#p + 1] = k set(E, EV, p, v, nil, 4, function()
+      local t = _G.EllesmereUIDB and _G.EllesmereUIDB.unlockAnchors
+      return type(t) == "table" and type(t[key]) == "table" and t[key].target == "SCREEN_TOP"
+    end) end
+    anchor("offsetX", 0)
+    anchor("edge", nil) -- an edge link puts it to one side
+  end
+end
+for _, k in ipairs({ "defaultBuffs", "defaultDebuffs" }) do
+  set(E, EV, { "profiles", A, "addons", "EllesmereUIUnitFrames", "playerAuraBars", k, "growDirection" }, "CENTER_HORIZONTAL", nil, 4)
+end
 -- one XP bar: with Better Forever XP there, EllesmereUI's own stays off
 set(E, EV, { "profiles", A, "addons", "EllesmereUIActionBars", "bars", "XPBar", "barVisibility" }, "never", nil, 3,
   function() return C_AddOns.IsAddOnLoaded("BetterForeverXP") end)
