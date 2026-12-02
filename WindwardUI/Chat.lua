@@ -160,9 +160,8 @@ f:SetScript("OnEvent", function(_, e)
 end)
 ns.hear("chatAway", ns.chatAway)
 
--- People are together: the chat does not fade, and a pale rim shows where it is; a word from someone lights it up.
+-- People are together: the chat does not fade, and the lines that went with time are there again.
 local KEY, social, keptFade = "idleFadeEnabled", false, nil
-local halo
 -- lines that have gone out of sight with time are there again, too
 local lines = {}
 local function keepLines(on)
@@ -185,32 +184,6 @@ local function fadeBack()
   keptFade.cfg[KEY] = keptFade.v
   keptFade = nil
 end
-local function build()
-  local T = ns.theme
-  halo = CreateFrame("Frame", "WindwardUIHalo", UIParent)
-  halo:SetFrameStrata("BACKGROUND")
-  halo:EnableMouse(false)
-  local rim = T.shape(halo, "line", T.C.warm, "BORDER")
-  rim:SetBlendMode("ADD")
-  halo:SetAlpha(0)
-  halo.level, halo.glow = 0, 0
-  halo:SetScript("OnUpdate", function(self, dt)
-    self.glow = math.max(0, self.glow - dt / 2.5)
-    self.level = social and math.min(1, self.level + dt) or math.max(0, self.level - dt)
-    local gone = hiddenNow() or away
-    self:SetAlpha(gone and 0 or self.level * (0.25 + 0.5 * self.glow))
-    if self.level == 0 and not social then self:Hide() end
-  end)
-end
-local function place()
-  local f = _G.ChatFrame1
-  local p = f and f:GetLeft() and ns.chatPad()
-  if not p then return end
-  local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  halo:ClearAllPoints()
-  halo:SetPoint("TOPLEFT", f, "TOPLEFT", -p[1] / k, p[4] / k)
-  halo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", p[3] / k, -p[2] / k)
-end
 ns.hear("social", function(on)
   if on == social then return end
   social = on
@@ -221,9 +194,6 @@ ns.hear("social", function(on)
       c[KEY] = false
     end
     keepLines(true)
-    if not halo then build() end
-    place()
-    halo:Show()
   else
     fadeBack()
   end
@@ -319,7 +289,6 @@ local function grow(on)
   ns.glide(chatFrames(), apply, "chat")
   ns.plog(big and ("chat large %.2f %.2f %.2f"):format(big[1], big[2], big[3]) or "chat as it was")
   ns.emit("chatSize")
-  C_Timer.After(1.5, function() if halo then place() end end)
 end
 ns.answer("chatBig", function() return big end)
 ns.hear("social", function(on) if on ~= due.on then due = { on = on, at = GetTime() + (on and 0.5 or 2) } end end)
@@ -327,13 +296,10 @@ C_Timer.NewTicker(0.5, ns.guard("chat", function()
   if due.on ~= nil and (big ~= nil) ~= due.on and GetTime() > due.at then grow(due.on) end
 end))
 local ears = CreateFrame("Frame")
-for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_WHISPER" }) do
-  pcall(ears.RegisterEvent, ears, e)
-end
 for _, e in ipairs({ "PLAYER_LOGOUT", "ADDONS_UNLOADING" }) do pcall(ears.RegisterEvent, ears, e) end
 ears:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_LOGOUT" or e == "ADDONS_UNLOADING" then
     fadeBack()
     if keptSize then euiSize(nil, nil) end
-  elseif halo and social then halo.glow = 1 end
+  end
 end)
