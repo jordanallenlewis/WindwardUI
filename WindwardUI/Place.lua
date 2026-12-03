@@ -514,7 +514,8 @@ local function measure(dense)
   local mm = _G.OpenMapMinimapFrame
   if not (mm and mm:IsVisible()) then mm = _G.MinimapCluster end
   if not (mm and mm:IsVisible() and (mm:GetLeft() or 0) > 0) then mm = _G.Minimap end
-  if mm and mm:IsVisible() and (placed[mm] or (mm:GetLeft() or 0) > UIParent:GetWidth() / 2) then
+  -- by its middle: a map saved on a narrower screen can sit with its left edge just short of the middle on a wider one
+  if mm and mm:IsVisible() and (placed[mm] or (mm:GetLeft() or 0) + (mm:GetWidth() or 0) / 2 > UIParent:GetWidth() / 2) then
     local q = _G.ObjectiveTrackerFrame
     mmFit(mm, q and not (pad and ns.on("focus")) and q:IsVisible() and (q:GetLeft() or 0) > UIParent:GetWidth() / 2 and q or nil)
     s.mm = { rect(mm) }
