@@ -67,6 +67,16 @@ def version(addons):
     return U.toc_version(os.path.join(addons, "WindwardUI"))
 
 
+# one game reached by two paths (Steam's ~/.steam/steam is a link to ~/.local/share/Steam): watched once
+real = tempfile.mkdtemp(dir=TMP)
+os.makedirs(os.path.join(real, "WindwardUI"))
+open(os.path.join(real, "WindwardUI", "WindwardUI.toc"), "w").close()
+try:
+    os.symlink(real, os.path.join(TMP, "link"), target_is_directory=True)
+    check(len(U.unique([real, os.path.join(TMP, "link")])) == 1, "one game found twice through a link")
+except (OSError, NotImplementedError):
+    check(callable(getattr(U, "unique", None)), "no unique()")
+
 # versions
 check(U.newer("3.10.0", "3.9.9") and not U.newer("3.1.1", "3.1.1") and U.newer("v3.2", "3.1.9"), "versions compared as text")
 

@@ -72,8 +72,19 @@ def candidates():
     out = []
     for p in pats:
         for d in glob.glob(p):
-            if os.path.isfile(os.path.join(d, "WindwardUI", "WindwardUI.toc")) and d not in out:
+            if os.path.isfile(os.path.join(d, "WindwardUI", "WindwardUI.toc")):
                 out.append(d)
+    return unique(out)
+
+
+def unique(dirs):
+    """each game once, also when it is reached by two paths (a link)"""
+    out, seen = [], set()
+    for d in dirs:
+        k = os.path.normcase(os.path.realpath(d))
+        if k not in seen:
+            seen.add(k)
+            out.append(d)
     return out
 
 
