@@ -224,6 +224,17 @@ def autopilot():
     prof = g.EllesmereUIDB.profiles.A
     check(prof.fonts and prof.fonts["global"] == "__blizzard" and addons.EllesmereUIChat.chat.useForeverStyle == True, "autopilot: the look")
     check(g.EllesmereUIDB.ppUIScale == 1, "autopilot: wrote a size of the interface (the size is per screen)")
+    # 3.1.7: Shortest Path leads on the map and minimap, with no arrow floating over the world; also for who had it before
+    L, g, ns = start("autopilot route", "{ schema = 2, starter = { state = 'on', left = {}, done = { ShortestPathForever = true }, was = {}, opt = {}, addons = {}, cvars = {} } }")
+    L.execute("""
+      C_AddOns.DoesAddOnExist = function(i) return i == "ShortestPathForever" end
+      C_AddOns.IsAddOnLoaded = function(i) return i == "ShortestPathForever" end
+      ShortestPathForeverDB = { arrow = true, minimapLine = false }
+    """)
+    ns.starterKeep()
+    g.fire("PLAYER_LOGOUT")
+    spf = g.ShortestPathForeverDB
+    check(spf.arrow is False and spf.minimapLine is True and spf.mapLine is True, f"autopilot: Shortest Path's arrow on, or its route off the maps {dict(spf.items())}")
     L, g, ns = start("chat")
     ns.toggleChat(); g.tick()
     check(ns.chatHidden() is True, "chat not hidden")

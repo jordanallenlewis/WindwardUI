@@ -1,6 +1,9 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.7", "December 4, 2026", {
+    "Autopilot: Shortest Path Forever shows the way on the map and the minimap, without its arrow floating over the world. Also for who turned Autopilot on before. Its own settings can turn the arrow back on.",
+  } },
   { "3.1.6", "December 4, 2026", {
     "With a controller, \"Attack\" and the other prompts are as large as the enemy's name under them, as your nameplate addon draws it, and grow and shrink with it as you come nearer or go away.",
     "Switching between keyboard and controller is no longer a surprise: picking up the other one shows that the interface will reload, and your next press does it. Unanswered, the notice goes away.",

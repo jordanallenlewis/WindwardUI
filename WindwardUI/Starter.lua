@@ -46,7 +46,7 @@ local CVAR_REV = 3
 -- { addon, saved variable, path, value, new }: "*" in a path is every entry that is a table
 local W = {}
 -- rev: since when; what an addon has had already is not written again
-local REV = { EllesmereUI = 3 }
+local REV = { EllesmereUI = 3, ShortestPathForever = 2 }
 local function set(addon, var, path, value, new, rev) W[#W + 1] = { addon, var, path, value, new, rev or 1 } end
 local function had(st, addon)
   local d = st.done[addon]
@@ -71,6 +71,10 @@ end
 set("Questie", q, { "global", "tutorialObjectiveTypeChosen" }, true, true)
 for k, v in pairs({ focusedQuest = true, journey = true, journeyTracker = true, followRoads = true, minimapPins = true, mapPinRoutes = true }) do
   set("ShortestPathForever", "ShortestPathForeverDB", { k }, v, true)
+end
+-- the way on the map and the minimap, and no arrow floating over the world
+for k, v in pairs({ arrow = false, mapLine = true, minimapLine = true }) do
+  set("ShortestPathForever", "ShortestPathForeverDB", { k }, v, true, 2)
 end
 for k, v in pairs({ padView = true, padMap = false, reopenView = "player", zoneLevels = true, minimap = true }) do
   set("OpenMap", "OpenMapDB", { "worldmap", k }, v, true)
