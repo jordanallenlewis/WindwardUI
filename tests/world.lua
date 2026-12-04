@@ -469,13 +469,15 @@ function addPlayer(name, t)
   p.namePlateUnitToken = token
   p._restricted = true
   p._w, p._h = 120, 20
-  p._points = { { "CENTER", UIParent, "BOTTOMLEFT", x.x or UIParent._w * 0.5, x.y or UIParent._h * 0.45 } }
+  p._scale = x.scale -- the game scales each nameplate on its own, by distance and by its settings
+  p._points = { { "CENTER", UIParent, "BOTTOMLEFT", (x.x or UIParent._w * 0.5) / (x.scale or 1), (x.y or UIParent._h * 0.45) / (x.scale or 1) } }
   if x.label then -- as nameplate addons draw them: the name over the bar, out of the plate's own rectangle
     local uf = object("Frame", nil, p)
     uf._points = { { "TOPLEFT", p, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0 } }
     local fs = uf:CreateFontString(nil, "OVERLAY")
     fs:SetText(name)
-    fs:SetSize(110, 18)
+    fs:SetFont("f", x.font or 14, "")
+    fs:SetSize(110, (x.font or 14) * 1.2)
     fs:SetPoint("BOTTOM", p, "TOP", 0, 2)
     p.UnitFrame, p.label = uf, fs
   end
@@ -559,6 +561,15 @@ function press(b, hold)
   if hold then run(hold) end
   DOWN[b] = nil
   return kept
+end
+-- a key on the keyboard, to the frames that listen for keys
+function key(k)
+  for _, o in ipairs(ALL) do
+    if o._scripts.OnKeyDown and M.IsVisible(o) then
+      local ok, err = pcall(o._scripts.OnKeyDown, o, k)
+      if not ok then fail("key " .. k, err) end
+    end
+  end
 end
 GamepadMode = { IsHUDBindingModifierDown = function() return DOWN.PADLSHOULDER and DOWN.PADRSHOULDER or false end, FrameControlsManager = { shownFrames = {} } }
 function GetBindingKey(a) if a == "INTERACTTARGET" then return "F" end end

@@ -1,6 +1,10 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.6", "December 4, 2026", {
+    "With a controller, \"Attack\" and the other prompts are as large as the enemy's name under them, as your nameplate addon draws it, and grow and shrink with it as you come nearer or go away.",
+    "Switching between keyboard and controller is no longer a surprise: picking up the other one shows that the interface will reload, and your next press does it. Unanswered, the notice goes away.",
+  } },
   { "3.1.5", "December 4, 2026", {
     "Fixed: with a controller, \"Attack\" and the other prompts covered the name over an enemy. They hang from the name itself, as your nameplate addon draws it, so they stay above it at any size.",
     "Taken back: the game does not let addons see where nameplates are, so what 3.1.4 said about elements stepping aside for an enemy's nameplate could not work, and it stopped making room for windows. Making room for windows works again.",

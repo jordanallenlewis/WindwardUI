@@ -478,9 +478,16 @@ def sight():
         G = Game(name, True, screen, opts={"prompt": True})
         g = G.g
         W, H = SCREENS[screen][:2]
-        for i, (x, y) in enumerate(((0.5, 0.62), (0.3, 0.4), (0.7, 0.8))):
+        # how large letters are drawn on screen: their size times every scale they are drawn at
+        drawn = G.L.eval("""function(f) local best = 0
+          local function one(r) if r:GetObjectType() == 'FontString' and (r:GetText() or '') ~= '' then
+            local _, s = r:GetFont(); best = math.max(best, s * r:GetEffectiveScale()) end end
+          if f:GetObjectType() == 'FontString' then one(f) else for _, r in ipairs({ f:GetRegions() }) do one(r) end end
+          return best end""")
+        for i, (x, y, scale, font) in enumerate(((0.5, 0.62, 1, 14), (0.3, 0.4, 0.55, 10), (0.7, 0.8, 1.4, 18))):
             tok, foe, plate = g.addPlayer("Wolf %d" % i, G.L.table_from({"player": False, "friend": False, "enemy": True, "range": 3,
-                                                                          "label": True, "x": W * x, "y": H * y}))
+                                                                          "label": True, "x": W * x, "y": H * y,
+                                                                          "scale": scale, "font": font}))
             g.UNITS.softinteract = foe
             G.run(0.6)
             pill = g.WindwardUIPrompt
@@ -488,9 +495,54 @@ def sight():
             check(pill.IsVisible(pill) and G.alpha(pill) > 0.95, f"{name} {i}: no prompt")
             check(pr and lr and not overlap(pr, lr) and not overlap(pr, G.rect(plate)), f"{name} {i}: Attack on the enemy's name or bar {pr} {lr}")
             check(pr and lr and pr[1] >= lr[3] - 1 and pr[1] - lr[3] < 20, f"{name} {i}: Attack not just over the name {pr} {lr}")
+            said, named = drawn(pill), drawn(plate.label)
+            check(named > 0 and abs(said / named - 1) < 0.05, f"{name} {i}: Attack drawn {said:.1f} high, the name {named:.1f}: not as large")
             g.UNITS.softinteract = None
             g.removeUnit(tok)
             G.run(1)
+        G.clean("")
+
+
+def autopad():
+    """switching between keyboard and controller reloads the interface: never by surprise. The first press of the other
+    device says it will happen; a press after that, once it could be read, does it. Unanswered, it goes away."""
+    for pad in (False, True):
+        name = f"autopad {'to keyboard' if pad else 'to controller'}"
+        G = Game(name, pad, opts={"autopad": True})
+        g = G.g
+        G.lua("""RELOADS, STYLE = 0, nil
+          C_UI.Reload = function() RELOADS = RELOADS + 1 end
+          SetCVar = function(k, v) if k == 'InputDeviceInterfaceStyle' then STYLE = v end end""")
+        def other():
+            if pad:
+                g.key("W")
+            else:
+                g.press("PAD1")
+        def notice():
+            n = g.WindwardUISwitch
+            return n is not None and n.IsVisible(n) and G.alpha(n) > 0.9
+        other()
+        G.run(0.3)
+        check(g.RELOADS == 0, f"{name}: reloaded at the first press, without a word")
+        check(notice(), f"{name}: nothing says the interface will reload")
+        said = " ".join(str(r.GetText(r)) for r in g.WindwardUISwitch.GetRegions(g.WindwardUISwitch) if r.GetObjectType(r) == "FontString") if notice() else ""
+        check("reload" in said.lower() and ("keyboard" if pad else "controller") in said.lower(), f"{name}: the notice does not say what happens: {said!r}")
+        other()
+        check(g.RELOADS == 0, f"{name}: reloaded before the notice could be read")
+        G.run(1.5)
+        other()
+        check(g.RELOADS == 1 and g.STYLE == ("0" if pad else "1"), f"{name}: no switch on the press after the notice ({g.RELOADS}, {g.STYLE})")
+        G.clean("")
+        # unanswered: it goes away, and the next press says it again
+        G = Game(name + " unanswered", pad, opts={"autopad": True})
+        g = G.g
+        G.lua("RELOADS = 0; C_UI.Reload = function() RELOADS = RELOADS + 1 end")
+        other()
+        G.run(30)
+        check(not notice() and g.RELOADS == 0, f"{name}: the notice stays, or reloads by itself")
+        other()
+        G.run(0.3)
+        check(notice() and g.RELOADS == 0, f"{name}: no notice again after it went away")
         G.clean("")
 
 
@@ -783,7 +835,7 @@ def unison():
             G.clean("")
 
 
-PARTS = [smoke, camp, prompt, sight, rest, screens, chatfit, unison, fuzz]
+PARTS = [smoke, camp, prompt, sight, autopad, rest, screens, chatfit, unison, fuzz]
 
 
 def main(only=None):

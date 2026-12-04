@@ -39,7 +39,7 @@ Out of the box it only arranges. Everything below is an extra, off until you tur
 - With a controller: hold X to sheathe or draw the weapon
 - Hide or show the chat: hold B, `/windward hide`, or a key of your choice
 - Fonts: typeface, size, outline and color for each kind of game text
-- Follow the device in use: switch between the keyboard and controller interface by picking one up
+- Follow the device in use: switch between the keyboard and controller interface by picking one up (a notice says the interface reloads, and your next press does it)
 
 ## The options window
 

@@ -16,14 +16,70 @@ local function flip(style, why)      -- call only inside a hardware event
   pcall(C_UI.Reload)
 end
 
+-- The reload is never a surprise: the first press of the other device says it will happen, and a press after that,
+-- once there was time to read it, does it. Unanswered, the notice goes away, and nothing happens.
+local T = ns.theme
+local READ, WAIT = 1.2, 20
+local asked, note
+local function build()
+  note = CreateFrame("Frame", "WindwardUISwitch", UIParent)
+  note:SetFrameStrata("DIALOG")
+  T.native(note)
+  note.title = T.gameText(note, 22, T.C.title)
+  note.title:SetPoint("TOP", note, "TOP", 0, -16)
+  note.line = T.gameText(note, 18, T.C.plain)
+  note.line:SetPoint("TOP", note.title, "BOTTOM", 0, -8)
+  note:Hide()
+end
+local function show(style)
+  if not note then build() end
+  note.title:SetText(style == PAD and "Switching to the controller" or "Switching to keyboard and mouse")
+  note.line:SetText("The interface reloads to switch, with your next " .. (style == PAD and "button." or "key."))
+  local w = math.ceil(math.max(note.title:GetStringWidth(), note.line:GetStringWidth())) + 48
+  local h = math.ceil(note.title:GetStringHeight() + note.line:GetStringHeight()) + 16 + 8 + 18
+  note:SetSize(w, h)
+  -- as large as the screen needs for its distance (18: the text in it), and where it covers nothing, near the top
+  local u, W, H = ns.unit(), UIParent:GetWidth(), UIParent:GetHeight()
+  u = math.min(math.max(u, math.min(u * ns.UPTO, ns.readSize() / 18)), W * 0.8 / w)
+  local x, y = W / 2 - w * u / 2, H * 0.8 - h * u
+  if ns.spot then
+    local fx, fy = ns.spot(x, y, w * u, h * u)
+    if fx and fy then x, y = fx, fy end
+  end
+  note:SetScale(u)
+  note:ClearAllPoints()
+  note:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / u, y / u)
+  T.fadeShown(note, true)
+end
+local function drop()
+  asked = nil
+  if note then T.fadeShown(note, false) end
+end
+local function want(style, why)        -- call only inside a hardware event
+  if flipping or InCombatLockdown() then return end
+  local now = GetTime()
+  if asked and asked.style == style then
+    if now - asked.at >= READ then
+      asked = nil
+      flip(style, why)
+    end
+    return
+  end
+  asked = { style = style, at = now }
+  plog("asked to switch to " .. style .. " (" .. why .. ")")
+  show(style)
+  local this = asked
+  C_Timer.After(WAIT, function() if asked == this then drop() end end)
+end
+
 local ap = CreateFrame("Frame", nil, UIParent)
 local lastPad, WASD = 0, { W = true, A = true, S = true, D = true }
 ap:SetScript("OnGamePadButtonDown", function(_, b)
   lastPad = GetTime()
-  if not apOff() and not livePad() then flip(PAD, b) end
+  if not apOff() and not livePad() then want(PAD, b) end
 end)
 ap:SetScript("OnKeyDown", function(_, k)
-  if not apOff() and livePad() and WASD[k] and GetTime() - lastPad > 10 then flip(KBM, k) end
+  if not apOff() and livePad() and WASD[k] and GetTime() - lastPad > 10 then want(KBM, k) end
 end)
 local armed
 local function arm()
@@ -33,9 +89,11 @@ local function arm()
   ap:EnableKeyboard(true)
   ap:EnableGamePadButton(true)
 end
-for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do ap:RegisterEvent(e) end
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do ap:RegisterEvent(e) end
 ap:SetScript("OnEvent", function(self, ev, arg)
-  if ev == "ADDON_LOADED" then
+  if ev == "PLAYER_REGEN_DISABLED" then -- no switching in a fight: the notice would promise what cannot happen
+    if asked then drop() end
+  elseif ev == "ADDON_LOADED" then
     if arg ~= "WindwardUI" then return end
     self:UnregisterEvent("ADDON_LOADED")
     if not apOff() and C_CVar.GetCVar("GamePadEnable") == "0" then pcall(SetCVar, "GamePadEnable", "1") end

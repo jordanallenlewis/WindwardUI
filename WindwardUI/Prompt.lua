@@ -114,6 +114,28 @@ local function nameOf(p, unit)
   look(p, 1)
   return found
 end
+-- How large the name's letters are on screen: their size, times every scale they are drawn at, as the game says. The
+-- game scales each nameplate on its own (by distance, by its settings), so the button's word is drawn exactly as large.
+local function drawn(fs)
+  local secret = issecretvalue or function() return false end
+  local function num(v) return type(v) == "number" and not secret(v) and v > 0 and v end
+  local ok, _, size = pcall(fs.GetFont, fs)
+  size = ok and num(size)
+  if not size then return end
+  local oks, s = pcall(fs.GetEffectiveScale, fs)
+  s = oks and num(s)
+  if not s then -- each scale up to the top, one by one
+    s = 1
+    local f, n = fs, 0
+    while f and n < 32 do
+      local okk, k = pcall(f.GetScale, f)
+      s = s * (okk and num(k) or 1)
+      local okp, p = pcall(f.GetParent, f)
+      f, n = okp and p or nil, n + 1
+    end
+  end
+  return size * s
+end
 local shownFor, shownSide
 -- the key that does it, as short as the game writes it
 local function key()
@@ -140,10 +162,17 @@ local function draw()
   if pad then ok, alt = icon(btn, "PAD3") end
   local said = ok and "" or alt or k or "X"
   local p = plateOf(unit)
-  -- larger where a screen is small for the distance (22, 18: the text in it)
-  local u = math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / 22))
-  local name = p and nameOf(p, unit)  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(name) }, " ")
-  if key == pill.key and pill.fadeTo == 1 then return end
+  local name = p and nameOf(p, unit)
+  -- as large as the name it stands over; with no name to go by, larger where a screen is small for the distance
+  local size, _, height = name and drawn(name), word:GetFont()
+  local u = size and height and size / (height * UIParent:GetEffectiveScale())
+    or math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / height))
+  local key = table.concat({ tostring(ok), said, what, tostring(p or pill), tostring(name) }, " ")
+  if key == pill.key and pill.fadeTo == 1 then
+    -- the same, nearer or further: it grows and shrinks with the name, without a fade
+    if math.abs(pill:GetScale() - u) > 0.001 then pill:SetScale(u) end
+    return
+  end
   local function fill()
     pill.key = key
     btn:SetShown(ok or false)
