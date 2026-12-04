@@ -470,45 +470,28 @@ def prompt():
 
 
 def sight():
-    """the one being fought or looked at is seen: what the interact button would do goes beside their name and bar, never on
-    them, and what WindwardUI arranged steps out of sight (a quick fade) for as long as their nameplate is behind it"""
-    for screen in ("deck", "16:9"):
-        for pad in (True, False):
-            name = f"sight {screen} {'pad' if pad else 'kbm'}"
-            G = Game(name, pad, screen, opts={"prompt": True})
-            g = G.g
-            W, H = SCREENS[screen][:2]
-            if pad:
-                tok, foe, plate = g.addPlayer("Wolf", G.L.table_from({"player": False, "friend": False, "enemy": True, "range": 3,
-                                                                       "label": True, "x": W * 0.5, "y": H * 0.62}))
-                g.UNITS.softinteract = foe
-                G.run(0.6)
-                pill = g.WindwardUIPrompt
-                pr, lr = G.rect(pill), G.rect(plate.label)
-                check(pill.IsVisible(pill) and pr and lr and not overlap(pr, lr) and not overlap(pr, G.rect(plate)),
-                      f"{name}: Attack on the enemy's name or bar {pr} {lr}")
-                g.UNITS.softinteract = None
-                removeUnit = g.removeUnit
-                removeUnit(tok)
-                G.run(1)
-            f = g.EllesmereUIUnitFrames_Player
-            fr = G.rect(f)
-            check(fr is not None and G.alpha(f) > 0.95, f"{name}: the player frame not there to begin with")
-            if fr is None:
-                continue
-            tok, foe, plate = g.addPlayer("Ogre", G.L.table_from({"player": False, "friend": False, "enemy": True, "range": 8,
-                                                                    "label": True, "x": (fr[0] + fr[2]) / 2, "y": (fr[1] + fr[3]) / 2}))
-            g.UNITS.target = foe
-            g.combat(True)
-            G.run(0.5)
-            check(G.alpha(f) < 0.4, f"{name}: the player frame over the enemy's nameplate (alpha {G.alpha(f):.2f})")
-            g.UNITS.target = None
+    """the one the button is for is seen: what the interact button would do stands over their name, wherever and however
+    large their nameplate addon draws it, never on it. The game does not let addons measure nameplates: the world here
+    does not either."""
+    for screen in ("deck", "16:9", "ipad 4:3"):
+        name = f"sight {screen}"
+        G = Game(name, True, screen, opts={"prompt": True})
+        g = G.g
+        W, H = SCREENS[screen][:2]
+        for i, (x, y) in enumerate(((0.5, 0.62), (0.3, 0.4), (0.7, 0.8))):
+            tok, foe, plate = g.addPlayer("Wolf %d" % i, G.L.table_from({"player": False, "friend": False, "enemy": True, "range": 3,
+                                                                          "label": True, "x": W * x, "y": H * y}))
+            g.UNITS.softinteract = foe
+            G.run(0.6)
+            pill = g.WindwardUIPrompt
+            pr, lr = G.rect(pill), G.rect(plate.label)
+            check(pill.IsVisible(pill) and G.alpha(pill) > 0.95, f"{name} {i}: no prompt")
+            check(pr and lr and not overlap(pr, lr) and not overlap(pr, G.rect(plate)), f"{name} {i}: Attack on the enemy's name or bar {pr} {lr}")
+            check(pr and lr and pr[1] >= lr[3] - 1 and pr[1] - lr[3] < 20, f"{name} {i}: Attack not just over the name {pr} {lr}")
+            g.UNITS.softinteract = None
             g.removeUnit(tok)
-            G.run(0.5)
-            check(G.alpha(f) > 0.95, f"{name}: the player frame not back once the enemy is gone ({G.alpha(f):.2f})")
-            g.combat(False)
             G.run(1)
-            G.clean("")
+        G.clean("")
 
 
 def rest():

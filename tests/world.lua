@@ -152,6 +152,7 @@ function M.GetNumPoints(o) return #o._points end
 function M.SetClampedToScreen(o, v) o._clamped = v and true or false end
 function M.IsClampedToScreen(o) return o._clamped or false end
 function M.GetPoint(o, i)
+  if o._restricted or (o._parent and o._parent._restricted) then error("GetPoint(): Can't measure restricted regions", 2) end
   local p = o._points[i or 1]
   if not p then return end
   return p[1], p[2], p[3], p[4], p[5]
@@ -189,12 +190,24 @@ local function rect(o)
   end
   return l, b, w, h
 end
-function M.GetRect(o) return rect(o) end
-function M.GetLeft(o) local l = rect(o); return l end
-function M.GetBottom(o) local _, b = rect(o); return b end
-function M.GetRight(o) local l, _, w = rect(o); return l and l + w end
-function M.GetTop(o) local _, b, _, h = rect(o); return b and b + h end
-function M.GetCenter(o) local l, b, w, h = rect(o); if l then return l + w / 2, b + h / 2 end end
+-- As in the game: nameplates, what is in them and what hangs from them can be sized but not measured on the screen
+local function restricted(o, n)
+  n = (n or 0) + 1
+  if n > 30 or o == nil or o == UIParent then return false end
+  if o._restricted then return true end
+  if o._parent and restricted(o._parent, n) then return true end
+  for _, p in ipairs(o._points or {}) do if p[2] ~= o and restricted(p[2], n) then return true end end
+  return false
+end
+local function measure(o, what)
+  if restricted(o) then error((o._name or o._kind or "?") .. ":" .. what .. "(): Action[FrameMeasurement] failed because[Can't measure restricted regions]", 3) end
+end
+function M.GetRect(o) measure(o, "GetRect") return rect(o) end
+function M.GetLeft(o) measure(o, "GetLeft") local l = rect(o); return l end
+function M.GetBottom(o) measure(o, "GetBottom") local _, b = rect(o); return b end
+function M.GetRight(o) measure(o, "GetRight") local l, _, w = rect(o); return l and l + w end
+function M.GetTop(o) measure(o, "GetTop") local _, b, _, h = rect(o); return b and b + h end
+function M.GetCenter(o) measure(o, "GetCenter") local l, b, w, h = rect(o); if l then return l + w / 2, b + h / 2 end end
 function M.GetWidth(o) local l, _, w = rect(o); return l and w or o._w end
 function M.GetHeight(o) local l, _, _, h = rect(o); return l and h or o._h end
 function M.GetSize(o) return M.GetWidth(o), M.GetHeight(o) end
@@ -454,6 +467,7 @@ function addPlayer(name, t)
   UNITS[token] = x
   local p = object("Frame", "NamePlate" .. nplate, WorldFrame)
   p.namePlateUnitToken = token
+  p._restricted = true
   p._w, p._h = 120, 20
   p._points = { { "CENTER", UIParent, "BOTTOMLEFT", x.x or UIParent._w * 0.5, x.y or UIParent._h * 0.45 } }
   if x.label then -- as nameplate addons draw them: the name over the bar, out of the plate's own rectangle

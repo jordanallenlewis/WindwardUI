@@ -107,7 +107,9 @@ local function made(bar)
   for i = 3, #kids do
     local k = kids[i]
     local regions = { k:GetRegions() }
-    if k:GetObjectType() == "Frame" and #regions == 6 and #({ k:GetChildren() }) == 0 then
+    local textures = true
+    for _, r in ipairs(regions) do if r:GetObjectType() ~= "Texture" then textures = false end end
+    if k:GetObjectType() == "Frame" and #regions == 6 and textures and #({ k:GetChildren() }) == 0 then
       for j = 1, 4 do regions[j]:SetColorTexture(edges[j][1], edges[j][2], edges[j][3], 0.96) end
     elseif k:GetObjectType() == "Frame" and #regions > 6 then
       local thin = true

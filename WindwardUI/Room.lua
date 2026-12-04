@@ -38,64 +38,70 @@ if not CreateFrame then return end
 
 local secret = issecretvalue or function() return false end
 local function rect(f)
-  local l, b, w, h = f:GetRect()
+  local ok, l, b, w, h = pcall(f.GetRect, f)
+  if not ok then return end
   if secret(l) or secret(b) or secret(w) or secret(h) or not l then return end
   local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
   return { l * k, b * k, (l + w) * k, (b + h) * k }
 end
 local function seen(f) return type(f) == "table" and f.IsVisible and not (f.IsForbidden and f:IsForbidden()) and f:IsVisible() end
 
--- a nameplate as far as it is drawn: the plate and what hangs from it (a name over the bar, a cast bar, auras), which a
--- nameplate addon may draw outside the plate's own rectangle
-function ns.plateRect(p)
-  local r = seen(p) and rect(p)
-  if not r then return end
-  local w, h = r[3] - r[1], r[4] - r[2]
-  local function add(o)
-    if o and o[3] - o[1] > 1 and o[4] - o[2] > 1 and o[3] - o[1] < w * 4 + 200 and o[4] - o[2] < h * 6 + 120 then
-      r[1], r[2], r[3], r[4] = math.min(r[1], o[1]), math.min(r[2], o[2]), math.max(r[3], o[3]), math.max(r[4], o[4])
+-- what a nameplate is made of in this game, with these addons: every part, where it is, and what it hangs from. Written to
+-- the saved settings (WindwardUIDB.probe) for the next reload, to size from what is there
+function ns.plateProbe(quiet)
+  local out = {}
+  local function str(v) local ok, s = pcall(tostring, v) return ok and s or "?" end
+  local function try(fn, ...) local ok, a1, a2, a3, a4, a5 = pcall(fn, ...) if ok then return a1, a2, a3, a4, a5 end return "ERR:" .. str(a1) end
+  local function line(f, depth)
+    local t = str(try(function() return f:GetObjectType() end))
+    local parts = { ("  "):rep(depth) .. t, str(try(function() return f:GetName() end)) }
+    parts[#parts + 1] = "vis=" .. str(try(function() return f:IsVisible() end))
+    parts[#parts + 1] = "rect=" .. str(try(function() local r = rect(f) return r and ("%.0f,%.0f,%.0f,%.0f"):format(r[1], r[2], r[3], r[4]) end))
+    parts[#parts + 1] = "size=" .. str(try(function() local w, h = f:GetSize() return ("%s x %s"):format(str(w), str(h)) end))
+    parts[#parts + 1] = "scale=" .. str(try(function() return f:GetScale() end))
+    if t == "FontString" then
+      parts[#parts + 1] = "txt=" .. str(try(function() return f:GetText() end))
+      parts[#parts + 1] = "font=" .. str(try(function() local _, s = f:GetFont() return s end))
+      parts[#parts + 1] = "sh=" .. str(try(function() return f:GetStringHeight() end))
+    end
+    for i = 1, tonumber(try(function() return f:GetNumPoints() end)) or 0 do
+      parts[#parts + 1] = str(try(function()
+        local p, rel, rp, x, y = f:GetPoint(i)
+        return ("%s>%s.%s(%s,%s)"):format(str(p), rel and str(try(function() return rel:GetName() or rel:GetObjectType() end)) or "nil", str(rp), str(x), str(y))
+      end))
+    end
+    for i, v in ipairs(parts) do parts[i] = str(v) end
+    out[#out + 1] = table.concat(parts, " ")
+  end
+  local function walk(f, depth)
+    line(f, depth)
+    if depth > 6 then return end
+    local regs = { try(function() return f:GetRegions() end) }
+    for _, x in ipairs(type(regs[1]) == "table" and { f:GetRegions() } or {}) do line(x, depth + 1) end
+    local ok, kids = pcall(function() return { f:GetChildren() } end)
+    for _, c in ipairs(ok and kids or {}) do walk(c, depth + 1) end
+  end
+  out[#out + 1] = "at " .. date("%H:%M:%S")
+  WindwardUIDB.probe = out
+  for _, u in ipairs({ "target", "softenemy", "softinteract" }) do
+    local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, u)
+    out[#out + 1] = "unit " .. u .. " exists=" .. str(UnitExists(u)) .. " plate=" .. str(ok and p) .. " " .. str(not ok and p or "")
+    if ok and p then
+      local fine, err = pcall(walk, p, 1)
+      if not fine then out[#out + 1] = "WALK ERR " .. str(err) end
     end
   end
-  local function grow(f, depth)
-    for _, x in ipairs({ f:GetRegions() }) do
-      if x.IsVisible and x:IsVisible() and (x.GetObjectType and x:GetObjectType() ~= "FontString" or (x:GetText() or "") ~= "") then
-        add(rect(x))
-      end
-    end
-    if depth >= 3 then return end
-    for _, c in ipairs({ f:GetChildren() }) do
-      if seen(c) then
-        add(rect(c))
-        grow(c, depth + 1)
-      end
-    end
-  end
-  pcall(grow, p, 1)
-  return r
+  out[#out + 1] = "cvars " .. str(try(function() return GetCVar("nameplateGlobalScale") end)) .. " " .. str(try(function() return UIParent:GetEffectiveScale() end))
+  local p = _G.WindwardUIPrompt
+  if p then line(p, 0) end
+  WindwardUIDB.probe = out
+  if not quiet then print("WindwardUI: " .. #out .. " lines about the nameplates, saved at the next reload.") end
 end
 -- the nameplate of a unit, if it is to be seen
 function ns.plateOf(unit)
   local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, unit)
   if ok and p and seen(p) then return p end
 end
--- whoever is being fought, looked at or about to be pressed for: their nameplates, and below them a little of who they are
-local WHO = { "target", "softenemy", "softinteract", "focus" }
-local function sight()
-  local out, had = {}, {}
-  for _, u in ipairs(WHO) do
-    local p = UnitExists(u) and ns.plateOf(u)
-    local r = p and not had[p] and ns.plateRect(p)
-    if r then
-      had[p] = true
-      local e, w = edge(), r[3] - r[1]
-      out[#out + 1] = { r[1] - e, r[2] - e, r[3] + e, r[4] + e }
-      local mid = (r[1] + r[3]) / 2
-      out[#out + 1] = { mid - w * 0.4, r[2] - w * 1.2, mid + w * 0.4, r[2] }
-    end
-  end
-  return out
-end
-
 -------------------------------------------------------------------------------
 -- The windows that are open
 -------------------------------------------------------------------------------
@@ -233,16 +239,6 @@ local function work()
   for _, w in ipairs(wins) do if not w.hint then open = open + 1 end end
   if not on then wins = {} end
   chat(wins)
-  -- what is over the one being fought or looked at: nearly out of sight, as long as it is
-  local seenWho = on and sight() or {}
-  for _, f in ipairs(elements()) do
-    local r = #seenWho > 0 and f ~= GamepadMainActionBarFrame and f ~= _G.WindwardUIPrompt and f:IsShown() and rect(f)
-    if r and hits(r, seenWho, f) then
-      ns.stage.vote(f, "sight", 0.15, 0.12)
-    elseif ns.stage.has(f, "sight") then
-      ns.stage.vote(f, "sight", nil, 0.15)
-    end
-  end
   if #wins == 0 then
     if ns.stage.any("window") then
       ns.stage.clear("window", nil, 0.15)

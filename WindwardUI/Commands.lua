@@ -43,6 +43,8 @@ SlashCmdList.WINDWARDUI = function(msg)
     if ns.chatHidden() then print("WindwardUI: chat hidden. /windward hide brings it back.") end
   elseif cmd == "weapon" then
     ns.sheathe()
+  elseif cmd == "plates" then
+    ns.plateProbe()
   elseif cmd == "update" then
     if ns.updateReady() then ns.updateCard() else print("WindwardUI: " .. (WindwardUI_CompanionData and "this is the newest version." or "no update known. The WindwardUI updater finds them: github.com/jordanallenlewis/WindwardUI#updates")) end
   elseif cmd == "refresh" and ns.applyLayout then
