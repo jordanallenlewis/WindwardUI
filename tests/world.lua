@@ -456,6 +456,15 @@ function addPlayer(name, t)
   p.namePlateUnitToken = token
   p._w, p._h = 120, 20
   p._points = { { "CENTER", UIParent, "BOTTOMLEFT", x.x or UIParent._w * 0.5, x.y or UIParent._h * 0.45 } }
+  if x.label then -- as nameplate addons draw them: the name over the bar, out of the plate's own rectangle
+    local uf = object("Frame", nil, p)
+    uf._points = { { "TOPLEFT", p, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0 } }
+    local fs = uf:CreateFontString(nil, "OVERLAY")
+    fs:SetText(name)
+    fs:SetSize(110, 18)
+    fs:SetPoint("BOTTOM", p, "TOP", 0, 2)
+    p.UnitFrame, p.label = uf, fs
+  end
   plates[#plates + 1] = p
   fire("NAME_PLATE_UNIT_ADDED", token)
   return token, x, p

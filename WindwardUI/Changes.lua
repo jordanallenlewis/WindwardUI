@@ -1,6 +1,10 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.4", "December 4, 2026", {
+    "The enemy stays in view: whatever WindwardUI arranged steps nearly out of sight while the nameplate of who you fight, target or look at is behind it, and is back once it is not.",
+    "Fixed: with a controller, \"Attack\" and the other prompts could cover an enemy's name and health bar. They go beside all of the nameplate, clear of the others.",
+  } },
   { "3.1.3", "December 3, 2026", {
     "Fixed: the campfire card faded out and back in whenever someone came near or left. It stays: each name keeps its place, and only a name that comes or goes fades.",
   } },

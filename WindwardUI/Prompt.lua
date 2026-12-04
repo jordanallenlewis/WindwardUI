@@ -82,28 +82,38 @@ local function plates(on)
   set = on
   for k, v in pairs(PLATES) do pcall(C_CVar.SetTempCVar, k, on and v[1] or v[2]) end
 end
-local function plateOf(unit)
-  local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, unit)
-  if ok and p and not p:IsForbidden() and p:IsVisible() then return p end
-end
+local plateOf = function(unit) return ns.plateOf(unit) end
 -- over the name; under or beside it where that is taken
 local SIDES = { { "BOTTOM", "TOP", 0, 1 }, { "TOP", "BOTTOM", 0, -1 }, { "LEFT", "RIGHT", 1, 0 }, { "RIGHT", "LEFT", -1, 0 } }
-local function sideOf(p)
-  local secret = issecretvalue or function() return false end
-  local ok, best = pcall(function()
+-- which side, and how far out from the plate itself: past all of it that is drawn (its name, its bar), and off every
+-- other nameplate on the screen
+local function sideOf(p, s)
+  local ok, best, out = pcall(function()
+    local secret = issecretvalue or function() return false end
     local l, b, w, h = p:GetRect()
     if secret(l) or secret(b) or secret(w) or secret(h) or not l then return end
     local k = p:GetEffectiveScale() / UIParent:GetEffectiveScale()
     l, b, w, h = l * k, b * k, w * k, h * k
-    local s = pill:GetScale()
+    local all = ns.plateRect(p) or { l, b, l + w, b + h }
+    local others = {}
+    for _, o in ipairs(C_NamePlate.GetNamePlates() or {}) do
+      local r = o ~= p and ns.plateRect(o)
+      if r then others[#others + 1] = r end
+    end
     local pw, ph, gap = pill:GetWidth() * s, pill:GetHeight() * s, 10 * ns.unit()
+    local reach = { all[4] - (b + h), b - all[2], all[3] - (l + w), l - all[1] } -- past the plate: up, down, right, left
     for i, a in ipairs(SIDES) do
-      local x = a[3] == 0 and l + w / 2 - pw / 2 or a[3] > 0 and l + w + gap or l - gap - pw
-      local y = a[4] == 0 and b + h / 2 - ph / 2 or a[4] > 0 and b + h + gap or b - gap - ph
-      if x >= 0 and y >= 0 and x + pw <= UIParent:GetWidth() and y + ph <= UIParent:GetHeight() and not ns.covers({ x, y, x + pw, y + ph }) then return i end
+      local d = math.max(0, reach[i]) + gap
+      local x = a[3] == 0 and l + w / 2 - pw / 2 or a[3] > 0 and l + w + d or l - d - pw
+      local y = a[4] == 0 and b + h / 2 - ph / 2 or a[4] > 0 and b + h + d or b - d - ph
+      local r = { x, y, x + pw, y + ph }
+      local free = x >= 0 and y >= 0 and x + pw <= UIParent:GetWidth() and y + ph <= UIParent:GetHeight() and not ns.covers(r)
+      for _, o in ipairs(others) do if free and ns.overlap(r, o) then free = false end end
+      if free then return i, d / s end
     end
   end)
-  return ok and best or 1
+  if ok and best then return best, out end
+  return 1, 10
 end
 local shownFor, shownSide
 -- the key that does it, as short as the game writes it
@@ -133,8 +143,9 @@ local function draw()
   local p = plateOf(unit)
   -- larger where a screen is small for the distance (22, 18: the text in it)
   local u = math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / 22))
-  local side = p and sideOf(p)
-  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(side) }, " ")
+  local side, away
+  if p then side, away = sideOf(p, u) end
+  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(side), ("%.0f"):format(away or 0) }, " ")
   if key == pill.key and pill.fadeTo == 1 then return end
   local function fill()
     pill.key = key
@@ -152,7 +163,7 @@ local function draw()
     pill:ClearAllPoints()
     if p then
       local a = SIDES[side]
-      pill:SetPoint(a[1], p, a[2], a[3] * 10, a[4] * 10)
+      pill:SetPoint(a[1], p, a[2], a[3] * away, a[4] * away)
     else
       pill:SetPoint("CENTER", UIParent, "CENTER", 0, UIParent:GetHeight() * 0.12 / u)
     end

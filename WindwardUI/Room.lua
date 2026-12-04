@@ -45,6 +45,57 @@ local function rect(f)
 end
 local function seen(f) return type(f) == "table" and f.IsVisible and not (f.IsForbidden and f:IsForbidden()) and f:IsVisible() end
 
+-- a nameplate as far as it is drawn: the plate and what hangs from it (a name over the bar, a cast bar, auras), which a
+-- nameplate addon may draw outside the plate's own rectangle
+function ns.plateRect(p)
+  local r = seen(p) and rect(p)
+  if not r then return end
+  local w, h = r[3] - r[1], r[4] - r[2]
+  local function add(o)
+    if o and o[3] - o[1] > 1 and o[4] - o[2] > 1 and o[3] - o[1] < w * 4 + 200 and o[4] - o[2] < h * 6 + 120 then
+      r[1], r[2], r[3], r[4] = math.min(r[1], o[1]), math.min(r[2], o[2]), math.max(r[3], o[3]), math.max(r[4], o[4])
+    end
+  end
+  local function grow(f, depth)
+    for _, x in ipairs({ f:GetRegions() }) do
+      if x.IsVisible and x:IsVisible() and (x.GetObjectType and x:GetObjectType() ~= "FontString" or (x:GetText() or "") ~= "") then
+        add(rect(x))
+      end
+    end
+    if depth >= 3 then return end
+    for _, c in ipairs({ f:GetChildren() }) do
+      if seen(c) then
+        add(rect(c))
+        grow(c, depth + 1)
+      end
+    end
+  end
+  pcall(grow, p, 1)
+  return r
+end
+-- the nameplate of a unit, if it is to be seen
+function ns.plateOf(unit)
+  local ok, p = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+  if ok and p and seen(p) then return p end
+end
+-- whoever is being fought, looked at or about to be pressed for: their nameplates, and below them a little of who they are
+local WHO = { "target", "softenemy", "softinteract", "focus" }
+local function sight()
+  local out, had = {}, {}
+  for _, u in ipairs(WHO) do
+    local p = UnitExists(u) and ns.plateOf(u)
+    local r = p and not had[p] and ns.plateRect(p)
+    if r then
+      had[p] = true
+      local e, w = edge(), r[3] - r[1]
+      out[#out + 1] = { r[1] - e, r[2] - e, r[3] + e, r[4] + e }
+      local mid = (r[1] + r[3]) / 2
+      out[#out + 1] = { mid - w * 0.4, r[2] - w * 1.2, mid + w * 0.4, r[2] }
+    end
+  end
+  return out
+end
+
 -------------------------------------------------------------------------------
 -- The windows that are open
 -------------------------------------------------------------------------------
@@ -182,6 +233,16 @@ local function work()
   for _, w in ipairs(wins) do if not w.hint then open = open + 1 end end
   if not on then wins = {} end
   chat(wins)
+  -- what is over the one being fought or looked at: nearly out of sight, as long as it is
+  local seenWho = on and sight() or {}
+  for _, f in ipairs(elements()) do
+    local r = #seenWho > 0 and f ~= GamepadMainActionBarFrame and f ~= _G.WindwardUIPrompt and f:IsShown() and rect(f)
+    if r and hits(r, seenWho, f) then
+      ns.stage.vote(f, "sight", 0.15, 0.12)
+    elseif ns.stage.has(f, "sight") then
+      ns.stage.vote(f, "sight", nil, 0.15)
+    end
+  end
   if #wins == 0 then
     if ns.stage.any("window") then
       ns.stage.clear("window", nil, 0.15)
