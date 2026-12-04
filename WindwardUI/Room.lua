@@ -50,7 +50,12 @@ local function seen(f) return type(f) == "table" and f.IsVisible and not (f.IsFo
 -- the saved settings (WindwardUIDB.probe) for the next reload, to size from what is there
 function ns.plateProbe(quiet)
   local out = {}
-  local function str(v) local ok, s = pcall(tostring, v) return ok and s or "?" end
+  local function str(v)
+    if issecretvalue and issecretvalue(v) then return "<secret>" end
+    local ok, s = pcall(tostring, v)
+    if not ok or (issecretvalue and issecretvalue(s)) then return "<secret>" end
+    return s
+  end
   local function try(fn, ...) local ok, a1, a2, a3, a4, a5 = pcall(fn, ...) if ok then return a1, a2, a3, a4, a5 end return "ERR:" .. str(a1) end
   local function line(f, depth)
     local t = str(try(function() return f:GetObjectType() end))
@@ -63,7 +68,8 @@ function ns.plateProbe(quiet)
       parts[#parts + 1] = "txt=" .. str(try(function() return f:GetText() end))
       parts[#parts + 1] = "font=" .. str(try(function() local _, s = f:GetFont() return s end))
       parts[#parts + 1] = "sh=" .. str(try(function() return f:GetStringHeight() end))
-    end
+      parts[#parts + 1] = "a=" .. str(try(function() return f:GetAlpha() end))
+      parts[#parts + 1] = "shown=" .. str(try(function() return f:IsShown() end))    end
     for i = 1, tonumber(try(function() return f:GetNumPoints() end)) or 0 do
       parts[#parts + 1] = str(try(function()
         local p, rel, rp, x, y = f:GetPoint(i)
@@ -75,7 +81,7 @@ function ns.plateProbe(quiet)
   end
   local function walk(f, depth)
     line(f, depth)
-    if depth > 6 then return end
+    if depth > 8 then return end
     local regs = { try(function() return f:GetRegions() end) }
     for _, x in ipairs(type(regs[1]) == "table" and { f:GetRegions() } or {}) do line(x, depth + 1) end
     local ok, kids = pcall(function() return { f:GetChildren() } end)

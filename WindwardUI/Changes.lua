@@ -1,6 +1,11 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.5", "December 4, 2026", {
+    "Fixed: with a controller, \"Attack\" and the other prompts covered the name over an enemy. They hang from the name itself, as your nameplate addon draws it, so they stay above it at any size.",
+    "Taken back: the game does not let addons see where nameplates are, so what 3.1.4 said about elements stepping aside for an enemy's nameplate could not work, and it stopped making room for windows. Making room for windows works again.",
+    "Fixed: the XP bar's colors could stop part way.",
+  } },
   { "3.1.4", "December 4, 2026", {
     "The enemy stays in view: whatever WindwardUI arranged steps nearly out of sight while the nameplate of who you fight, target or look at is behind it, and is back once it is not.",
     "Fixed: with a controller, \"Attack\" and the other prompts could cover an enemy's name and health bar. They go beside all of the nameplate, clear of the others.",

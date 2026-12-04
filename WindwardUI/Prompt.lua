@@ -91,18 +91,27 @@ local function nameOf(p, unit)
   local want = UnitName(unit)
   if type(want) ~= "string" or secret(want) or want == "" then return end
   local found
-  local function look(f, depth)
-    for _, r in ipairs({ f:GetRegions() }) do
-      if r:GetObjectType() == "FontString" and r:IsVisible() then
-        local ok, t = pcall(r.GetText, r)
-        local a = r:GetEffectiveAlpha()
-        if ok and type(t) == "string" and not secret(t) and t == want and (secret(a) or a > 0.05) then found = r end -- the last: an addon's, over the game's
-      end
-    end
-    if depth >= 6 then return end
-    for _, c in ipairs({ f:GetChildren() }) do if c:IsVisible() then look(c, depth + 1) end end
+  local function says(r)
+    local ok, yes = pcall(function()
+      if r:GetObjectType() ~= "FontString" then return false end
+      local v = r:IsVisible()
+      if not secret(v) and not v then return false end -- what the game keeps a secret is looked at
+      local t, a = r:GetText(), r:GetAlpha()
+      return type(t) == "string" and not secret(t) and t == want and (secret(a) or a > 0.05)
+    end)
+    return ok and yes
   end
-  pcall(look, p, 1)
+  local function look(f, depth)
+    local ok, regions = pcall(function() return { f:GetRegions() } end)
+    for _, r in ipairs(ok and regions or {}) do if says(r) then found = r end end -- the last: an addon's, over the game's
+    if depth >= 8 then return end
+    local okc, kids = pcall(function() return { f:GetChildren() } end)
+    for _, c in ipairs(okc and kids or {}) do
+      local ok2, v = pcall(c.IsVisible, c)
+      if ok2 and (secret(v) or v) then look(c, depth + 1) end
+    end
+  end
+  look(p, 1)
   return found
 end
 local shownFor, shownSide
@@ -133,8 +142,7 @@ local function draw()
   local p = plateOf(unit)
   -- larger where a screen is small for the distance (22, 18: the text in it)
   local u = math.max(ns.unit(), math.min(ns.unit() * ns.UPTO, ns.readSize() / 22))
-  local name = p and nameOf(p, unit)
-  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(name) }, " ")
+  local name = p and nameOf(p, unit)  local key = table.concat({ tostring(ok), said, what, ("%.3f"):format(u), tostring(p or pill), tostring(name) }, " ")
   if key == pill.key and pill.fadeTo == 1 then return end
   local function fill()
     pill.key = key
