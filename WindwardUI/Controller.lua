@@ -52,3 +52,16 @@ SlashCmdList.AUTOPAD = function(m)
   if m == "off" then ns.set("autopad", false) elseif m == "on" then ns.set("autopad", true) end
   print("AutoPad " .. (apOff() and "off" or "on") .. ", setting " .. tostring(GetCVar(CV_STYLE)) .. ", gamepad UI on screen " .. tostring(livePad()))
 end
+
+-- Blizzard places the Gamepad UI's aiming dot once, with the interface size of that moment, in units of that size. When
+-- the size changes after that (a screen's own size taken up at login, or changed in the options), the dot drifts away
+-- from where the game aims: up when the interface grows, down when it shrinks. Placed again after every size change.
+local function recenter()
+  local r = _G.GamepadReticle
+  if r and r.Recenter and r:IsShown() then pcall(r.Recenter, r) end
+end
+local function soon() C_Timer.After(0, recenter) end
+local rc = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do rc:RegisterEvent(e) end
+rc:SetScript("OnEvent", function() soon(); C_Timer.After(2, recenter) end)
+hooksecurefunc(UIParent, "SetScale", soon)
