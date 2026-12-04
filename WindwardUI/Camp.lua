@@ -284,8 +284,10 @@ local function put()
   local W, H, u = UIParent:GetWidth(), UIParent:GetHeight(), ns.unit()
   local big = math.max(1, math.min(ns.UPTO, ns.readSize() / (15 * u)))
   local s = math.min(u * big, W * 0.6 / card:GetWidth())
-  -- it stays where it is for as long as it is there, unless the screen or the chat changes
-  local key = ("%.3f %.0f %.0f %.0f %s"):format(s, W, H, card:GetHeight(), tostring(ns.ask("chatBig") ~= nil))
+  -- it stays where it is for as long as it is there, unless the screen or the chat changes; a change of height (gifts)
+  -- grows it from the edge it is held by, so it is no reason to move
+  local top = ns.ask("chatBig") ~= nil
+  local key = ("%.3f %.0f %.0f %s"):format(s, W, H, tostring(top))
   if putFor == key and card:IsShown() then return end
   putFor = key
   local w, h = card:GetWidth() * s, card:GetHeight() * s
@@ -302,9 +304,13 @@ local function put()
   local function there()
     card:SetScale(s)
     card:ClearAllPoints()
-    card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+    if top then card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, (y + h) / s)
+    else card:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / s, y / s) end
   end
-  if card.applying then there() else ns.glide(card, there, "camp card") end
+  -- not seen yet, or already there: no transition
+  local l, b = card:GetLeft(), card:GetBottom()
+  local same = l and math.abs(card:GetScale() - s) < 0.001 and math.abs(l * card:GetScale() - x) < 1 and math.abs(b * card:GetScale() - y) < 1
+  if same or not card:IsVisible() or card:GetAlpha() < 0.05 then there() else ns.glide(card, there, "camp card") end
 end
 
 -- Sitting by the fire, the rest of the interface goes: only the chat and this card stay. Standing up or a fight brings it back.
@@ -588,17 +594,8 @@ function show(state, f)
   end
   local given = gifts()
   if GetTime() - namesAt > 4 then names, namesAt = people(names), GetTime() end -- a row that can be read
-  local shape = ("%s %d %d"):format(tostring(state == "near"), #names, #given)
-  if card.shape ~= shape and not card.applying and card:IsVisible() and card:GetAlpha() > 0.05 then
-    ns.glide(card, function()
-      card.applying, card.shape = true, shape
-      show(state, f)
-      put() -- its new size has its place in the same transition
-      card.applying = false
-    end, "camp card")
-    return
-  end
-  card.shape = shape
+  -- who is near and what was given change in place: the card stays where it is and grows from its anchored edge,
+  -- no fade (names come and go with the nameplates every few seconds)
   if #given > 0 and state ~= "warming" then s = "" end -- the times are with the gifts
   card.note:SetText(s)
   card.bar:SetShown(state == "warming" and left ~= nil)
