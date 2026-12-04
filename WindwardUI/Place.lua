@@ -213,6 +213,13 @@ local function home()
   end
 end
 
+-- The quest list, called up with a controller over the focused quest (Focus.lua): where that quest is shown, worked out
+-- with everything else under the minimap, so it lines up with the map whatever the screen and size. Its Edit Mode place
+-- was made for one interface size and runs under the map at another.
+local function questSpot(f, w, h)
+  local r = f == _G.ObjectiveTrackerFrame and livePad() and ns.on("focus") and ns.questAt
+  if r then return r[1] + r[3] - w, r[2] + r[4] - h end
+end
 -- frames on the edge of the screen, with the place their own addon or Edit Mode gives them: in from the margin
 local function edges()
   local W, H, M = UIParent:GetWidth(), UIParent:GetHeight(), ns.margin()
@@ -234,7 +241,8 @@ local function edges()
         local gx, gy = ns.along(rp)
         l = gx * W + b[3] * q - fx * w
         local y = gy * H + b[4] * q - fy * h
-        local nx, ny = ns.inside(l, y, w, h, W, H, math.max(M, H * ns.thisDevice().corner), M)
+        local sx, sy = questSpot(f, w, h)
+        local nx, ny = ns.inside(sx or l, sy or y, w, h, W, H, math.max(M, H * ns.thisDevice().corner), M)
         if math.abs(nx - l) > 0.5 or math.abs(ny - y) > 0.5 or placed[f] then
           b.dy = ny - y
           pin(f, a, UIParent, rp, b[3] + (nx - l) / q, b[4] + (ny - y) / q)
@@ -244,6 +252,7 @@ local function edges()
   end
 end
 ns.edges = edges
+ns.hear("arranged", function() if not InCombatLockdown() then edges() end end)
 -- what is kept under the quest list by another addon looks again only when told: the list was moved
 local listAt
 function ns.listMoved()
