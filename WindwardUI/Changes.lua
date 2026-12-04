@@ -1,6 +1,11 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.2", "December 3, 2026", {
+    "Fixed: with a controller, the aiming dot drifted up or down after the interface changed size. It stays where the game aims.",
+    "Fixed: the quest list called up with a controller ran under the minimap at some sizes. It lines up under the minimap, where the focused quest is.",
+    "Fixed: a minimap placed on a narrower screen could stay near the middle of a wider one. It is placed again.",
+  } },
   { "3.1.1", "December 2, 2026", {
     "Fixed: with a controller, item tooltips at a shop or in the bags flickered. They stay where the game puts them.",
     "Fixed: the campfire card could say you received the camp's gifts right after a fight.",
