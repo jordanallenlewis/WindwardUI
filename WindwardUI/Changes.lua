@@ -2,7 +2,7 @@
 local _, ns = ...
 ns.CHANGES = {
   { "3.1.3", "December 3, 2026", {
-    "Fixed: the campfire card faded out and back in whenever someone came near or left. It stays, and the names change in place.",
+    "Fixed: the campfire card faded out and back in whenever someone came near or left. It stays: each name keeps its place, and only a name that comes or goes fades.",
   } },
   { "3.1.2", "December 3, 2026", {
     "Fixed: with a controller, the aiming dot drifted up or down after the interface changed size. It stays where the game aims.",

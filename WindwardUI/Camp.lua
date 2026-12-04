@@ -200,7 +200,7 @@ local function build()
   card.gift = {}
   card.people = {}
   for i = 1, MANYPEOPLE do
-    local b = T.gameButton(card, "", 86, function() card.who = card.names[i]; card:Mark() end)
+    local b = T.gameButton(card, "", 86, function(self) card.who = self.name; card:Mark() end)
     b:Hide()
     card.people[i] = b
   end
@@ -225,10 +225,10 @@ local function build()
   function card:Mark()
     for i, b in ipairs(self.shown or {}) do b:Mark(self.focus and self.row == 2 and i == at) end
     for i, b in ipairs(self.whoShown or {}) do
-      local picked = self.names[i] == self.who
+      local picked = b.name == self.who
       b:Mark(picked or self.focus and self.row == 1 and i == at)
       -- the one picked in the game's gold, the others plain
-      local n = self.names[i]
+      local n = b.name
       if n then b:SetText(picked and ("|cffffd100%s|r"):format(n) or ("|cffb8b8b8%s|r"):format(n)) end
     end
   end
@@ -363,6 +363,30 @@ end
 
 local mem, was = {}, nil
 local names, namesAt = {}, -99
+-- the row of names: a place each (false is free); someone out of sight keeps theirs a while, as nameplates come and go
+-- at the edge of their range
+local slots, missing, KEEP_SEAT = {}, {}, 12
+local function seat(now)
+  local here, has = people(nil, 40), {}
+  for _, n in ipairs(here) do has[n] = true end
+  for i = 1, MANYPEOPLE do
+    local n = slots[i]
+    if n and has[n] then missing[n] = nil
+    elseif n then
+      missing[n] = missing[n] or now
+      if now - missing[n] > KEEP_SEAT then slots[i], missing[n] = false, nil end
+    end
+  end
+  local sat = {}
+  for i = 1, MANYPEOPLE do if slots[i] then sat[slots[i]] = true end end
+  for _, n in ipairs(here) do
+    if not sat[n] then
+      for i = 1, MANYPEOPLE do
+        if not slots[i] then slots[i], sat[n] = n, true break end
+      end
+    end
+  end
+end
 -- Who was at the fire when one sat down, and who came after. One press welcomes the one who came last, while they are still
 -- here and only if they have not been greeted yet: someone who walks off, or who is not the newest any more, is not offered.
 local arrived, lookedAt, newcomer, since = nil, -99, nil, 0
@@ -593,14 +617,27 @@ function show(state, f)
     else s = "" end
   end
   local given = gifts()
-  if GetTime() - namesAt > 4 then names, namesAt = people(names), GetTime() end -- a row that can be read
-  -- who is near and what was given change in place: the card stays where it is and grows from its anchored edge,
-  -- no fade (names come and go with the nameplates every few seconds)
+  if GetTime() - namesAt > 4 then seat(GetTime()); namesAt = GetTime() end -- a row that can be read
+  -- what was given makes the card taller: a quick fade out, the new size, and in (Stage.lua). Who is near changes in
+  -- place, one name at a time (seat), so the card itself never fades for it.
+  local shape = ("%s %d"):format(tostring(state == "near"), #given)
+  if card.shape ~= shape and not card.applying and card:IsVisible() and card:GetAlpha() > 0.05 then
+    ns.glide(card, function()
+      card.applying, card.shape = true, shape
+      show(state, f)
+      put() -- its new size has its place in the same transition
+      card.applying = false
+    end, "camp card")
+    return
+  end
+  card.shape = shape
   if #given > 0 and state ~= "warming" then s = "" end -- the times are with the gifts
   card.note:SetText(s)
   card.bar:SetShown(state == "warming" and left ~= nil)
   card.back:SetShown(state == "warming" and left ~= nil)
   if state == "warming" and left then card.bar:SetWidth(math.max(1, 364 * math.min(1, math.max(0, 1 - left / 60)))) end
+  names = {}
+  for i = 1, MANYPEOPLE do if slots[i] then names[#names + 1] = slots[i] end end
   local picked = false
   for _, n in ipairs(names) do picked = picked or n == card.who end
   if not picked then card.who = names[1] end
@@ -609,17 +646,21 @@ function show(state, f)
   if card:GetHeight() ~= 160 + extra then card:SetHeight(160 + extra) end
   card.near:ClearAllPoints()
   card.near:SetPoint("TOPLEFT", 18, -64 - extra)
-  local whoShown, x, w = {}, 18, (364 - 6 * (MANYPEOPLE - 1)) / MANYPEOPLE
+  -- each name has its place in the row for as long as it is there: one that goes fades out where it was, one that comes
+  -- fades in in a free place, and nothing else moves
+  local whoShown, w = {}, (364 - 6 * (MANYPEOPLE - 1)) / MANYPEOPLE
   for i, b in ipairs(card.people) do
-    local n = names[i]
-    b:SetShown(n ~= nil)
-    if n then
-      b:SetWidth(w)
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", x, -57 - extra)
-      x = x + w + 6
-      whoShown[#whoShown + 1] = b
+    local n = slots[i] or nil
+    b:SetWidth(w)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", 18 + (i - 1) * (w + 6), -57 - extra)
+    if b.name ~= n and b:IsShown() then
+      T.fadeShown(b, false) -- out first; the new name comes once it has gone
+    elseif not b:IsShown() then
+      b.name = n
+      if n then T.fadeShown(b, true) end
     end
+    if b.name and b.fadeTo ~= 0 then whoShown[#whoShown + 1] = b end
   end
   card.whoShown = whoShown
   if card.row == 1 and #whoShown == 0 then card.row, at = 2, 1 end
