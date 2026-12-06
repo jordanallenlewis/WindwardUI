@@ -1,6 +1,9 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.9", "December 6, 2026", {
+    "Fixed: the recorder (/wui record) stopped on a frame that has no alpha of its own.",
+  } },
   { "3.1.8", "December 6, 2026", {
     "The cooldowns and the resource bar rest just above the ability ring, as low as they go, so the enemy you stand in front of is no longer behind them. A small bar in the ring's hollow, or a totem bar your class never fills, no longer lifts them into the middle of the screen.",
     "\"Attack\" and the other prompts never float in the middle of the screen: with no nameplate to stand over, they wait until there is one.",

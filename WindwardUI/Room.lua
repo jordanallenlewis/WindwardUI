@@ -277,8 +277,8 @@ local function recFrame(f, path, out, depth)
   if not seen(f) then return end
   local r = rect(f)
   if r and r[3] - r[1] >= 2 and r[4] - r[2] >= 2 then
-    local ok, strata, lvl, a = pcall(function() return f:GetFrameStrata(), f:GetFrameLevel(), f:GetEffectiveAlpha() end)
-    if ok and not secret(a) and a > 0.02 then
+    local ok, strata, lvl, a = pcall(function() return f:GetFrameStrata(), f:GetFrameLevel(), f.GetEffectiveAlpha and f:GetEffectiveAlpha() or f:GetAlpha() end)
+    if ok and type(a) == "number" and not secret(a) and a > 0.02 then
       out[#out + 1] = ("%s %.0f,%.0f,%.0f,%.0f %s %s %.2f"):format(path, r[1], r[2], r[3], r[4], tostring(strata), tostring(lvl), a)
     end
   end
