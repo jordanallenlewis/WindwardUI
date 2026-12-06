@@ -264,3 +264,165 @@ end
 C_Timer.NewTicker(0.1, ns.guard("room", work))
 ns.answer("windowsOpen", ns.windowsOpen)
 ns.answer("madeRoom", ns.madeRoom)
+
+-------------------------------------------------------------------------------
+-- The recorder (off until turned on: /wui record on). What is on the screen, kept for whoever improves the layout:
+-- every few seconds, and at the moments that matter (a fight starts or ends, a new target), every visible frame of the
+-- interface with its place, layer and how visible it is, the nameplates, and where this addon put each element. The
+-- game writes it to SavedVariables\WindwardUI.lua at /reload or logout; /wui record save does a /reload for that.
+-------------------------------------------------------------------------------
+local REC_EVERY, REC_KEEP, REC_FIGHT = 3, 30, 12
+local recLast = -99
+local function recFrame(f, path, out, depth)
+  if not seen(f) then return end
+  local r = rect(f)
+  if r and r[3] - r[1] >= 2 and r[4] - r[2] >= 2 then
+    local ok, strata, lvl, a = pcall(function() return f:GetFrameStrata(), f:GetFrameLevel(), f:GetEffectiveAlpha() end)
+    if ok and not secret(a) and a > 0.02 then
+      out[#out + 1] = ("%s %.0f,%.0f,%.0f,%.0f %s %s %.2f"):format(path, r[1], r[2], r[3], r[4], tostring(strata), tostring(lvl), a)
+    end
+  end
+  if depth >= 2 then return end
+  local ok, kids = pcall(function() return { f:GetChildren() } end)
+  for i, c in ipairs(ok and kids or {}) do
+    local okn, n = pcall(c.GetName, c)
+    recFrame(c, okn and type(n) == "string" and not secret(n) and n or (path .. "." .. i), out, depth + 1)
+  end
+end
+local function snapshot(why)
+  local db = WindwardUIDB.recorder
+  local s = { at = date("%Y-%m-%d %H:%M:%S"), why = why, fight = InCombatLockdown() or false,
+    screen = ("%.0fx%.0f scale %.3f"):format(UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()),
+    pad = livePad and livePad() or false, frames = {}, plates = {}, placed = {} }
+  local ok, kids = pcall(function() return { UIParent:GetChildren() } end)
+  for i, c in ipairs(ok and kids or {}) do
+    local okn, n = pcall(c.GetName, c)
+    recFrame(c, okn and type(n) == "string" and not secret(n) and n or ("UIParent." .. i), s.frames, 1)
+  end
+  for _, p in ipairs(C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}) do
+    local r = rect(p)
+    local u = p.namePlateUnitToken
+    local name = u and UnitName(u)
+    if r then
+      s.plates[#s.plates + 1] = ("%s%s %.0f,%.0f,%.0f,%.0f"):format(type(name) == "string" and not secret(name) and name or "?",
+        u and UnitIsUnit(u, "target") and " [target]" or "", r[1], r[2], r[3], r[4])
+    end
+  end
+  for k, v in pairs(ns.lastOut or {}) do
+    if type(v) == "table" and type(v[1]) == "number" then s.placed[#s.placed + 1] = ("%s %.0f,%.0f %.0fx%.0f"):format(k, v[1], v[2], v[3], v[4]) end
+  end
+  local list = s.fight and db.fights or db.snaps
+  list[#list + 1] = s
+  while #list > (s.fight and REC_FIGHT or REC_KEEP) do table.remove(list, 1) end
+end
+local function recOn() return type(WindwardUIDB) == "table" and type(WindwardUIDB.recorder) == "table" and WindwardUIDB.recorder.on end
+function ns.record(arg)
+  WindwardUIDB.recorder = type(WindwardUIDB.recorder) == "table" and WindwardUIDB.recorder or { snaps = {}, fights = {} }
+  local db = WindwardUIDB.recorder
+  db.snaps, db.fights = db.snaps or {}, db.fights or {}
+  if arg == "on" or arg == "off" then db.on = arg == "on"
+  elseif arg == "clear" then db.snaps, db.fights = {}, {}
+  elseif arg == "save" then snapshot("save"); ReloadUI() return
+  else db.on = not db.on end
+  print(("WindwardUI: recorder %s (%d snapshots, %d in fights). /wui record save writes them to SavedVariables\\WindwardUI.lua.")
+    :format(db.on and "on" or "off", #db.snaps, #db.fights))
+end
+local function recTick(why)
+  if not recOn() then return end
+  local now = GetTime()
+  if why == "tick" and now - recLast < REC_EVERY then return end
+  if why ~= "tick" and now - recLast < 1 then return end
+  recLast = now
+  snapshot(why)
+end
+local rf = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "DISPLAY_SIZE_CHANGED", "LOOT_CLOSED" }) do rf:RegisterEvent(e) end
+rf:SetScript("OnEvent", ns.guard("recorder", function(_, e) C_Timer.After(0.3, function() recTick(e) end) end))
+C_Timer.NewTicker(1, ns.guard("recorder", function() recTick("tick") end))
+
+-------------------------------------------------------------------------------
+-- What was just looted (off until turned on: /wui loot on): with quick loot the window never opens, so each item comes up
+-- here for a few seconds, with its picture, name and how many, above the chat and away from the fight.
+-------------------------------------------------------------------------------
+local LOOT_SHOW, LOOT_MAX = 5, 6
+local feed = CreateFrame("Frame", "WindwardUILootFeed", UIParent)
+feed:SetSize(320, 28 * LOOT_MAX)
+feed:SetFrameStrata("MEDIUM")
+local rows, live = {}, {}
+local function row(i)
+  if rows[i] then return rows[i] end
+  local r = CreateFrame("Frame", nil, feed)
+  r:SetSize(320, 26)
+  r.icon = r:CreateTexture(nil, "ARTWORK")
+  r.icon:SetSize(24, 24)
+  r.icon:SetPoint("LEFT")
+  r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+  r.text:SetJustifyH("LEFT")
+  rows[i] = r
+  return r
+end
+local function lootOn() return type(WindwardUIDB) == "table" and WindwardUIDB.lootFeed == true end
+local function placeFeed()
+  local c = ns.lastOut and ns.lastOut.chat
+  feed:ClearAllPoints()
+  if c and type(c[1]) == "number" then
+    feed:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", c[1], c[2] + c[4] + 40 * ns.unit())
+  else
+    feed:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 40, UIParent:GetHeight() * 0.38)
+  end
+  feed:SetScale(math.max(1, ns.unit()))
+end
+local function redraw()
+  local now = GetTime()
+  for i = #live, 1, -1 do if now - live[i].at > LOOT_SHOW then table.remove(live, i) end end
+  for i = 1, LOOT_MAX do
+    local e, r = live[#live - i + 1], row(i)
+    if e then
+      r:SetPoint("BOTTOMLEFT", feed, "BOTTOMLEFT", 0, (i - 1) * 28)
+      r.icon:SetTexture(e.icon)
+      r.text:SetText(e.text)
+      local left = LOOT_SHOW - (now - e.at)
+      r:SetAlpha(math.min(1, left / 0.6))
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  feed:SetShown(#live > 0)
+end
+local function add(icon, text)
+  if not lootOn() then return end
+  if #live == 0 then placeFeed() end
+  live[#live + 1] = { at = GetTime(), icon = icon, text = text }
+  while #live > LOOT_MAX do table.remove(live, 1) end
+  redraw()
+end
+local lf = CreateFrame("Frame")
+lf:RegisterEvent("CHAT_MSG_LOOT")
+lf:RegisterEvent("CHAT_MSG_MONEY")
+lf:SetScript("OnEvent", ns.guard("lootfeed", function(_, e, msg, ...)
+  if type(msg) ~= "string" or secret(msg) then return end
+  if e == "CHAT_MSG_MONEY" then
+    add("Interface\\Icons\\INV_Misc_Coin_01", msg:gsub("^You loot ", ""):gsub("%.$", ""))
+    return
+  end
+  local guid = select(11, ...)
+  local me = UnitGUID("player")
+  if guid and guid ~= "" and guid ~= me then return end
+  if not guid or guid == "" then
+    local who = select(4, ...) or select(1, ...)
+    if type(who) == "string" and who ~= "" and Ambiguate(who, "short") ~= UnitName("player") then return end
+  end
+  local link = msg:match("|c%x+|Hitem:.-|h.-|h|r") or msg:match("|Hitem:.-|h.-|h")
+  if not link then return end
+  local n = tonumber(msg:match("x(%d+)%.?$")) or 1
+  local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(link)) or (GetItemIcon and GetItemIcon(link)) or 134400
+  add(icon, n > 1 and (link .. " x" .. n) or link)
+end))
+C_Timer.NewTicker(0.1, ns.guard("lootfeed", function() if #live > 0 then redraw() end end))
+function ns.lootFeed(arg)
+  if arg == "on" then WindwardUIDB.lootFeed = true elseif arg == "off" then WindwardUIDB.lootFeed = nil
+  else WindwardUIDB.lootFeed = not lootOn() or nil end
+  print(("WindwardUI: what you loot is shown for a few seconds: %s."):format(lootOn() and "on" or "off"))
+end

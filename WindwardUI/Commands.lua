@@ -43,6 +43,10 @@ SlashCmdList.WINDWARDUI = function(msg)
     if ns.chatHidden() then print("WindwardUI: chat hidden. /windward hide brings it back.") end
   elseif cmd == "weapon" then
     ns.sheathe()
+  elseif cmd == "loot" and ns.lootFeed then
+    ns.lootFeed(arg)
+  elseif cmd == "record" and ns.record then
+    ns.record(arg)
   elseif cmd == "plates" then
     ns.plateProbe()
   elseif cmd == "update" then

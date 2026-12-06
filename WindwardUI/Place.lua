@@ -556,11 +556,16 @@ local function measure(dense)
   local g = frameOf("group")
   s.groupShown = g and g:IsVisible() and IsInGroup() or false
   local cl, cb, cr, ct
-  for _, b in pairs(base) do
+  s.members = {}
+  for f, b in pairs(base) do
     if b.l and b.h > 4 then
       if b.kind == "cluster" then
         cl, cb = math.min(cl or b.l, b.l), math.min(cb or b.b, b.b)
         cr, ct = math.max(cr or 0, b.l + b.w), math.max(ct or 0, b.b + b.h)
+        -- a bar this character never fills (totems are a shaman's) does not hold the rest up; bars that fade out of a
+        -- fight still count, since they are back the moment it starts
+        local empty = b.name == "ERB_TotemBarFrame" and select(2, UnitClass("player")) ~= "SHAMAN"
+        if not empty then s.members[#s.members + 1] = { b.l, b.b, b.w, b.h, b.name } end
       elseif b.name == "EllesmereUIUnitFrames_Player" or b.name == "EllesmereUIUnitFrames_Target" then
         s.units[b.name:find("Target") and "target" or "player"] = { b.l, b.b, b.w, b.h }
       end
@@ -683,7 +688,8 @@ local function apply(why)
   local n = 0
   for f, b in pairs(base) do
     n = n + 1
-    local dy = b.kind ~= "edge" and (b.kind == "unit" and out.unitDy or out.clusterDy) / ratio(f) or 0
+    local dy = b.kind ~= "edge" and (b.kind == "unit" and out.unitDy or (s.clusterLow and s.clusterLow[b.name] and 0)
+      or out.clusterDy) / ratio(f) or 0
     if b.kind ~= "edge" then b.dy = dy * ratio(f) end
     if b.kind ~= "edge" and (dy ~= 0 or placed[f]) then pin(f, b[1], UIParent, b[2], b[3], b[4] + dy) end
   end
@@ -704,6 +710,9 @@ local function apply(why)
   end
   for _, o in ipairs(s.obs) do rep[#rep + 1] = ("obstacle %s %.0f,%.0f %.0fx%.0f"):format(o[5], o[1], o[2], o[3], o[4]) end
   if s.cluster then rep[#rep + 1] = ("cluster %.0f,%.0f %.0fx%.0f moved %.0f"):format(s.cluster[1], s.cluster[2], s.cluster[3], s.cluster[4], out.clusterDy) end
+  for _, b in pairs(base) do
+    if b.kind == "cluster" and b.l then rep[#rep + 1] = ("member %s %.0f,%.0f %.0fx%.0f"):format(tostring(b.name), b.l, b.b, b.w, b.h) end
+  end
   for k, u in pairs(s.units) do rep[#rep + 1] = ("unit %s %.0f,%.0f %.0fx%.0f moved %.0f"):format(k, u[1], u[2], u[3], u[4], out.unitDy) end
   WindwardUIDB.report = rep
   local line = ("layout %s %.0fx%.0f ring %s cluster %.0f units %.0f base %d obstacles %d"):format(livePad() and "pad" or "kbm", W, H,

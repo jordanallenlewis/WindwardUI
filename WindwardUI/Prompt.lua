@@ -163,6 +163,11 @@ local function draw()
   local said = ok and "" or alt or k or "X"
   local p = plateOf(unit)
   local name = p and nameOf(p, unit)
+  -- no nameplate to stand over (too close, or the game shows none): say nothing rather than float over the fight
+  if not p then
+    T.fadeShown(pill, false)
+    return
+  end
   -- as large as the name it stands over; with no name to go by, larger where a screen is small for the distance
   local size, _, height = name and drawn(name), word:GetFont()
   local u = size and height and size / (height * UIParent:GetEffectiveScale())

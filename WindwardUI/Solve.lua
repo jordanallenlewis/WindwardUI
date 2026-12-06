@@ -174,8 +174,24 @@ function ns.solve(W, H, M, s, keep, want)
     reserve(bx, by, bw, bh)
     chatR, chatTop = bx + bw, by + bh
   end
+  -- The cooldown cluster rests on the ring, as low as it goes: the middle of the screen above the player is where the
+  -- fight is (a warrior stands in it). What already sits down in the ring's own band (a small bar in its hollow, totems
+  -- beside it) stays where it is and does not count, or it would lift everything above it into the fight.
   local clusterDy = 0
-  if s.cluster and ringTop then clusterDy = math.min(ringTop + GAP, math.max(M, H * 0.75 - s.cluster[4])) - s.cluster[2] end
+  if s.cluster and ringTop then
+    local stackB, stackT, low = nil, nil, {}
+    for _, m in ipairs(s.members or {}) do
+      if m[2] + m[4] <= ringTop + GAP then low[m[5] or ""] = true
+      else stackB, stackT = math.min(stackB or m[2], m[2]), math.max(stackT or 0, m[2] + m[4]) end
+    end
+    if stackB then
+      s.clusterLow = low
+      clusterDy = math.min(ringTop + GAP, math.max(M, H * 0.75 - (stackT - stackB))) - stackB
+      s.cluster = { s.cluster[1], stackB, s.cluster[3], stackT - stackB }
+    else
+      clusterDy = math.min(ringTop + GAP, math.max(M, H * 0.75 - s.cluster[4])) - s.cluster[2]
+    end
+  end
   -- unit frames follow the cluster down but stay clear of the chat
   local unitDy = clusterDy
   for _, u in pairs(s.units or {}) do
