@@ -342,7 +342,7 @@ C_Timer.NewTicker(1, ns.guard("recorder", function() recTick("tick") end))
 
 -------------------------------------------------------------------------------
 -- What was just looted (off until turned on: /wui loot on): with quick loot the window never opens, so each item comes up
--- here for a few seconds, with its picture, name and how many, above the chat and away from the fight.
+-- here for a few seconds, one after another, with its picture, name and how many, just right of the middle.
 -------------------------------------------------------------------------------
 local LOOT_SHOW, LOOT_MAX = 5, 6
 local feed = CreateFrame("Frame", "WindwardUILootFeed", UIParent)
@@ -363,30 +363,39 @@ local function row(i)
   return r
 end
 local function lootOn() return type(WindwardUIDB) == "table" and WindwardUIDB.lootFeed == true end
+-- just right of the middle, a little under it: in sight without looking away, beside the fight rather than on it
 local function placeFeed()
-  local c = ns.lastOut and ns.lastOut.chat
+  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+  local u = math.max(1, ns.unit())
+  feed:SetScale(u)
   feed:ClearAllPoints()
-  if c and type(c[1]) == "number" then
-    feed:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", c[1], c[2] + c[4] + 40 * ns.unit())
-  else
-    feed:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 40, UIParent:GetHeight() * 0.38)
-  end
-  feed:SetScale(math.max(1, ns.unit()))
+  feed:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (W / 2 + W * 0.09) / u, (H * 0.47) / u)
 end
+local SLIDE, STAGGER = 0.25, 0.14
 local function redraw()
   local now = GetTime()
   for i = #live, 1, -1 do if now - live[i].at > LOOT_SHOW then table.remove(live, i) end end
-  for i = 1, LOOT_MAX do
-    local e, r = live[#live - i + 1], row(i)
-    if e then
-      r:SetPoint("BOTTOMLEFT", feed, "BOTTOMLEFT", 0, (i - 1) * 28)
+  local shown = 0
+  for i = 1, LOOT_MAX do rows[i] = rows[i] or row(i) end
+  for _, r in ipairs(rows) do r:Hide() end
+  -- newest at the bottom, the older ones above it; each comes in from the side with a short glide, one after another
+  local n = 0
+  for i = #live, 1, -1 do
+    local e = live[i]
+    if now >= e.at then
+      n = n + 1
+      local r = rows[n]
+      if not r then break end
+      local t = math.min(1, (now - e.at) / SLIDE)
+      local ease = 1 - (1 - t) * (1 - t)
+      r:ClearAllPoints()
+      r:SetPoint("BOTTOMLEFT", feed, "BOTTOMLEFT", 36 * (1 - ease), (n - 1) * 28)
       r.icon:SetTexture(e.icon)
       r.text:SetText(e.text)
       local left = LOOT_SHOW - (now - e.at)
-      r:SetAlpha(math.min(1, left / 0.6))
+      r:SetAlpha(math.min(ease, left / 0.6, 1))
       r:Show()
-    else
-      r:Hide()
+      shown = shown + 1
     end
   end
   feed:SetShown(#live > 0)
@@ -394,7 +403,8 @@ end
 local function add(icon, text)
   if not lootOn() then return end
   if #live == 0 then placeFeed() end
-  live[#live + 1] = { at = GetTime(), icon = icon, text = text }
+  local now, last = GetTime(), live[#live]
+  live[#live + 1] = { at = last and math.max(now, last.at + STAGGER) or now, icon = icon, text = text }
   while #live > LOOT_MAX do table.remove(live, 1) end
   redraw()
 end

@@ -1,6 +1,12 @@
 -- What each version brought, newest first. Shown on the What's new page.
 local _, ns = ...
 ns.CHANGES = {
+  { "3.1.8", "December 6, 2026", {
+    "The cooldowns and the resource bar rest just above the ability ring, as low as they go, so the enemy you stand in front of is no longer behind them. A small bar in the ring's hollow, or a totem bar your class never fills, no longer lifts them into the middle of the screen.",
+    "\"Attack\" and the other prompts never float in the middle of the screen: with no nameplate to stand over, they wait until there is one.",
+    "New, off until you turn it on: /wui loot on shows each thing you loot for a few seconds, one after another, just right of the middle. Made for quick loot, where the loot window never opens.",
+    "New, off until you turn it on: /wui record on keeps snapshots of where everything on your screen is, in and out of fights, for a bug report. /wui record save writes them to your saved settings.",
+  } },
   { "3.1.7", "December 4, 2026", {
     "Autopilot: Shortest Path Forever shows the way on the map and the minimap, without its arrow floating over the world. Also for who turned Autopilot on before. Its own settings can turn the arrow back on.",
   } },

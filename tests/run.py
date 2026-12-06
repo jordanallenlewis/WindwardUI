@@ -122,6 +122,7 @@ OLD = {
     "1.3.0": '{ schema = 2, opt = { prompt = true, room = false }, starter = { state = "on", left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 2 } }',
     "1.3.1": '{ schema = 2, opt = { el_arrow = false }, want = { arrow = { 1, 2, 0, 90 } } }',
     "2.0.0": '{ schema = 2, opt = { rest = true, wide = false }, screens = { ["1280x800"] = { auto = 0.7 } }, sized = "1280x800", sizeWas = 1, welcome = "done", starter = { state = "on", who = "Player-91-1", chat = true, left = {}, done = { EllesmereUI = 2 }, was = {}, opt = {}, addons = {}, cvars = {}, cvarRev = 3 } }',
+    "3.1.8": '{ schema = 2, lootFeed = true, recorder = { on = true, snaps = {}, fights = {} } }',
 }
 ODD = {
     "from the future": "{ schema = 99, opt = { layout = true }, something = { 1 }, screens = {} }",
